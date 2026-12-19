@@ -260,6 +260,45 @@
     // botao flutuante do painel removido
   }
 
+  /* aplica dados do evento atual em metas, JSON-LD, imagens de capa e links que vieram do template */
+  function aplicarEventoNaPagina(ev) {
+    var desc = 'Compre ingressos para ' + ev.nome + ' (' + (ev.datas && ev.datas.length ? dataEventoCurta(ev.datas[0]) : '') + (ev.cidade ? ' · ' + ev.cidade : '') + ') com segurança na BuyTicket.';
+    function metaSet(sel, val) { var el = document.querySelector(sel); if (el) el.setAttribute('content', val); }
+    metaSet('meta[name="description"]', desc);
+    metaSet('meta[property="og:title"]', 'Ingressos para ' + ev.nome);
+    metaSet('meta[property="og:description"]', desc);
+    metaSet('meta[property="og:url"]', urlPaginaEvento(ev));
+    metaSet('meta[name="twitter:title"]', 'Ingressos para ' + ev.nome);
+    metaSet('meta[name="twitter:description"]', desc);
+    var ogImg = ev.imagem || '';
+    if (ev.legacyFolder) ogImg = BASE + 'eventos/' + ev.legacyFolder + '/opengraph-imaged1eb.png';
+    metaSet('meta[property="og:image"]', ogImg);
+    metaSet('meta[name="twitter:image"]', ogImg);
+    var can = document.querySelector('link[rel="canonical"]'); if (can) can.setAttribute('href', urlPaginaEvento(ev));
+    // JSON-LD do template (evento 1) -> recriado com os dados do evento atual
+    Array.prototype.forEach.call(document.querySelectorAll('script[type="application/ld+json"]'), function (s) {
+      var dd = (ev.datas && ev.datas[0]) || {};
+      var d = {
+        '@context': 'https://schema.org', '@type': 'Event', name: ev.nome, url: urlPaginaEvento(ev), image: ogImg,
+        location: { '@type': 'Place', name: dd.local || ev.local || '', address: { '@type': 'PostalAddress', addressLocality: dd.cidade || ev.cidade || '', addressCountry: 'BR' } }
+      };
+      var txt = String(ev.descricaoHtml || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (txt) d.description = txt.slice(0, 300);
+      s.textContent = JSON.stringify(d).replace(/</g, '\\u003c');
+    });
+    // links hardcoded do template apontando para o evento 1 -> evento atual
+    var links = document.querySelectorAll('a[href]');
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href') || '';
+      if (/reveillonspettacolo2027-p12jurere2026/i.test(href)) links[i].setAttribute('href', href.replace(/reveillonspettacolo2027-p12jurere2026/gi, ev.slug));
+    }
+    // fotos de fundo do topo: backdrop e cover sempre com a imagem do evento atual
+    var bd = document.querySelector('.EventCoverHero-module__LvzZ4W__backdrop');
+    if (bd) bd.style.backgroundImage = 'url("' + (ev.imagem || '') + '")';
+    var cv = document.querySelector('.EventCoverHero-module__LvzZ4W__cover');
+    if (cv) cv.style.backgroundImage = 'url("' + (ev.imagem || '') + '")';
+  }
+
   /* =====================================================================
      PAGINA 1 - datas do evento
      ===================================================================== */
@@ -267,6 +306,7 @@
     var h1 = document.querySelector('.EventHeadline-module__rLi0HG__title');
     if (h1) h1.textContent = ev.nome;
     document.title = 'Ingressos para ' + ev.nome + ' | BuyTicket';
+    aplicarEventoNaPagina(ev);
     var det = document.querySelector('.EventHeadline-module__rLi0HG__detailLabel');
     if (det && ev.datas[0]) det.textContent = dataCurta(ev.datas[0]);
     var backdrop = document.querySelector('.EventCoverHero-module__LvzZ4W__backdrop');
@@ -304,8 +344,7 @@
      ===================================================================== */
   function setupOfertas(ev, dataEscolhida) {
     document.title = 'Ingressos para ' + ev.nome + ' | BuyTicket';
-    var cover = document.querySelector('.EventCoverHero-module__LvzZ4W__cover');
-    if (cover) cover.style.backgroundImage = 'url("' + (ev.imagem || '') + '")';
+    aplicarEventoNaPagina(ev);
     var t1 = document.querySelector('.EventCoverHero-module__LvzZ4W__title');
     if (t1) t1.textContent = ev.nome;
     var t2 = document.querySelector('.EventHeadline-module__rLi0HG__title');
