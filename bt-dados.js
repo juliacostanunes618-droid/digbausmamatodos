@@ -218,7 +218,7 @@
     var sair = document.querySelectorAll('button[class*=AccountMenu-module]');
     for (var s2 = 0; s2 < sair.length; s2++) sair[s2].style.display = 'none';
 
-    if (!document.getElementById('bt-admin-fab') && !/admin\.html$/.test(location.pathname)) {
+    if (false && !document.getElementById('bt-admin-fab') && !/admin\.html$/.test(location.pathname)) {
       var fab = document.createElement('a');
       fab.id = 'bt-admin-fab';
       fab.href = BASE + 'painel/admin.html';
