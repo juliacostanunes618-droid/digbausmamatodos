@@ -1,0 +1,6 @@
+# segredos: nunca versionar
+.env
+.env.*
+*.env
+.vercel
+node_modules

@@ -1,0 +1,905 @@
+/* =====================================================================
+   BuyTicket local - core do site + dados do painel administrativo
+   Multi-eventos + integracao de pagamento
+   ===================================================================== */
+(function () {
+  var KEY = 'bt_admin_v2';
+  var CKEY = 'bt_painel_compras';
+  var LEGACY = 'bt_painel_dados';
+  var PENDING = 'bt_pending_compra';
+
+  var SITE_REAL = 'https://buyticketbrasil.com/';
+  var VENDER_URL = 'https://buyticketbrasil.com/sellers/verify';
+  var BASE = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
+
+  var DESCRICAO_EV1 = '<p>\uD83C\uDF89 <strong>Réveillon Spettacolo 2027 | P12 Jurerê</strong><br><strong>Horário:</strong> Horário do show e abertura dos portões a partir das 22h.</p><p>O P12 em Jurerê Internacional celebra 19 anos de história com a 19ª edição do Réveillon Spettacolo, oferecendo gastronomia com open food exclusivo, open bar premium, atrações de música eletrônica, performances do Grupo Tholl e show de fogos.</p><p>\uD83D\uDD34 <strong>Acesso E Transferência:</strong> Ingresse: Solicite o e-mail do comprador pelo chat da BuyTicket e transfira o QR Code para a conta dele na Ingresse.</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket é um marketplace secundário, não definimos o valor de nenhum ingresso. Os preços são estabelecidos pelos vendedores com base na oferta, demanda e localização do assento. Sempre exibimos a opção mais barata disponível primeiro.</p>';
+
+  /* ---------------- estado padrao ---------------- */
+  function evento1() {
+    return {
+      id: 'ev-1',
+      slug: 'reveillonspettacolo2027-p12jurere2026',
+      nome: 'Réveillon Spettacolo 2027 | P12 Jurerê 2026',
+      cidade: 'Florianópolis',
+      local: 'P12 Jurerê - Parador 12',
+      imagem: 'https://assets.buyticketbrasil.com/events/f41f0d96-3afb-4015-86bb-be03adbf7bea/flyer/c6485f80-b618-40ff-adcf-83f5d3589d16',
+      poster: '',
+      ticketeira: 'Ingresse',
+      tags: ['Destaque', 'Réveillon'],
+      descricaoHtml: DESCRICAO_EV1,
+      gateway: 'mercadopago',
+      linkPagamento: '',
+      legacyFolder: 'reveillonspettacolo2027-p12jurere2026',
+      legacySessionId: '4bc334aa-33d8-429c-a369-dc20680c0cc2',
+      datas: [{ id: 'd1', dia: '31', mesAno: 'Dez 2026', mes: 'Dezembro', semana: 'Quinta', cidade: 'Florianópolis', local: 'P12 Jurerê - Parador 12' }],
+      tipos: ['Feminino', 'Masculino', 'Inteira'],
+      categorias: ['Inteira', 'Meia-entrada', 'VIP'],
+      cupons: [],
+      vendedor: { nome: 'Natalie P.', membroDesde: 'dez/2026', ticketeira: 'Ingresse', precoVendedorPago: 1000, valorAnuncio: 1050, taxaPct: 10 }
+    };
+  }
+
+  function estadoPadrao() {
+    return {
+      versao: 2,
+      usuario: { primeiroNome: 'Marileide Cordeiro', nomeCompleto: 'MARILEIDE CORDEIRO DA SILVA', cpf: '027.251.116-17', email: '' },
+      gateways: {
+        mercadopago: { publicKey: '', accessToken: '' },
+        stripe: { publishableKey: '', secretKey: '' },
+        asaas: { apiKey: '', sandbox: true },
+        pagseguro: { link: '' }
+      },
+      eventos: [evento1()]
+    };
+  }
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function carregarEstado() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || !s.eventos || !s.eventos.length) {
+      s = estadoPadrao();
+      var v1 = null;
+      try { v1 = JSON.parse(localStorage.getItem(LEGACY) || 'null'); } catch (e) { v1 = null; }
+      if (v1) {
+        var ev = s.eventos[0];
+        if (v1.usuario) { for (var k in v1.usuario) if (v1.usuario[k] !== undefined) s.usuario[k] = v1.usuario[k]; }
+        if (Array.isArray(v1.datas) && v1.datas.length) ev.datas = v1.datas.map(function (d, i) { d = clone(d); if (!d.id) d.id = 'd' + (i + 1); return d; });
+        if (Array.isArray(v1.tipos) && v1.tipos.length) ev.tipos = v1.tipos.slice();
+        if (Array.isArray(v1.categorias) && v1.categorias.length) ev.categorias = v1.categorias.slice();
+        if (v1.vendedor) { for (var k2 in v1.vendedor) if (v1.vendedor[k2] !== undefined) ev.vendedor[k2] = v1.vendedor[k2]; ev.ticketeira = ev.vendedor.ticketeira || ev.ticketeira; }
+        if (v1.mp) { s.gateways.mercadopago = { publicKey: v1.mp.publicKey || '', accessToken: v1.mp.accessToken || '' }; }
+      }
+    }
+    // sane defaults
+    var def = estadoPadrao();
+    for (var g in def.gateways) if (!s.gateways[g]) s.gateways[g] = def.gateways[g];
+    for (var u in def.usuario) if (s.usuario[u] === undefined) s.usuario[u] = def.usuario[u];
+    s.eventos.forEach(function (e, i) {
+      if (!e.id) e.id = 'ev-' + (i + 1);
+      if (!e.slug) e.slug = slugify(e.nome || ('evento-' + (i + 1)));
+      if (!Array.isArray(e.datas)) e.datas = [];
+      e.datas.forEach(function (d, k) { if (!d.id) d.id = 'd' + (i + 1) + '-' + (k + 1); });
+      if (!Array.isArray(e.tipos)) e.tipos = [];
+      if (!Array.isArray(e.categorias)) e.categorias = [];
+      if (!Array.isArray(e.cupons)) e.cupons = [];
+      if (!Array.isArray(e.tags)) e.tags = [];
+      if (!e.vendedor) e.vendedor = clone(def.eventos[0].vendedor);
+      if (!e.gateway) e.gateway = 'mercadopago';
+    });
+    return s;
+  }
+
+  var estadoAtual = carregarEstado();
+
+  /* ---------------- utilidades ---------------- */
+  function fmtBRL(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function round2(v) { return Math.round(Number(v) * 100) / 100; }
+  function slugify(txt) {
+    return String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'evento';
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  /* sanitiza HTML administrativo: remove <script>, eventos inline e atributos perigosos */
+  function sanitizarHtml(html) {
+    var div = document.createElement('div');
+    div.innerHTML = html;
+    var scripts = div.querySelectorAll('script,style,iframe,object,embed,link,meta');
+    for (var i = 0; i < scripts.length; i++) scripts[i].parentNode.removeChild(scripts[i]);
+    var todos = div.querySelectorAll('*');
+    for (var j = 0; j < todos.length; j++) {
+      var el = todos[j], attrs = [].slice.call(el.attributes);
+      for (var k = 0; k < attrs.length; k++) {
+        var n = attrs[k].name.toLowerCase(), v = attrs[k].value;
+        if (n.indexOf('on') === 0 || n === 'srcdoc' || (n === 'href' && /^\s*javascript:/i.test(v)) || (n === 'style' && /expression|javascript:/i.test(v))) el.removeAttribute(attrs[k].name);
+      }
+    }
+    return div.innerHTML;
+  }
+  function digits(s) { return String(s || '').replace(/\D/g, ''); }
+  function saudacao() { var h = new Date().getHours(); return (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ' \uD83D\uDC4B'; }
+  var MESES = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+  function dataCurta(d) {
+    var m = MESES[String((d && d.mes) || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    return (d.dia || '') + '/' + (m ? ('0' + m).slice(-2) : (d.mesAno || ''));
+  }
+  function dataExtenso(d) {
+    if (!d) return '';
+    var ano = (String(d.mesAno || '').match(/\d{4}/) || [''])[0];
+    return (d.dia || '') + ' ' + (d.mes || d.mesAno || '') + (ano ? ', ' + ano : '');
+  }
+  function dataEventoCurta(d) { return d ? (d.dia + '/' + (d.mesAno || d.mes || '')) : ''; }
+  function gwNome(g) { return ({ mercadopago: 'Mercado Pago', stripe: 'Stripe', asaas: 'Asaas', pagseguro: 'PagSeguro', link: 'Link de pagamento', simulado: 'Simulado' })[g] || g || '—'; }
+
+  function compras() { try { return JSON.parse(localStorage.getItem(CKEY) || '[]'); } catch (e) { return []; } }
+  function gravarCompras(a) { localStorage.setItem(CKEY, JSON.stringify(a)); }
+  function salvarCompra(c) { var a = compras(); a.push(c); gravarCompras(a); }
+  function atualizarCompra(id, patch) {
+    var a = compras();
+    for (var i = 0; i < a.length; i++) if (a[i].id === id) { for (var k in patch) a[i][k] = patch[k]; break; }
+    gravarCompras(a);
+  }
+  function limparCompras() { gravarCompras([]); }
+
+  /* ---------------- urls ---------------- */
+  function urlPaginaEvento(ev) {
+    if (ev.legacyFolder) return BASE + 'eventos/' + ev.legacyFolder + '.html';
+    return BASE + 'eventos/evento.html?e=' + encodeURIComponent(ev.slug);
+  }
+  function urlSessao(ev, d) {
+    var did = d && d.id ? '&d=' + encodeURIComponent(d.id) : '';
+    if (ev.legacyFolder && ev.legacySessionId) {
+      return BASE + 'eventos/' + ev.legacyFolder + '/session/' + ev.legacySessionId + '.html' + (did ? '?' + did.slice(1) : '');
+    }
+    return BASE + 'eventos/evento/sessao.html?e=' + encodeURIComponent(ev.slug) + did;
+  }
+  function urlCheckout(ev, d, tipo, categoria) {
+    var q = '?e=' + encodeURIComponent(ev.slug);
+    if (d && d.id) q += '&d=' + encodeURIComponent(d.id);
+    if (tipo) q += '&t=' + encodeURIComponent(tipo);
+    if (categoria) q += '&c=' + encodeURIComponent(categoria);
+    return BASE + 'checkout.html' + q;
+  }
+
+  /* ---------------- evento atual (paginas) ---------------- */
+  function qsParam(nome) {
+    var m = new RegExp('[?&]' + nome + '=([^&#]*)').exec(location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+  }
+  function acharEvento(pred) {
+    var evs = estadoAtual.eventos;
+    for (var i = 0; i < evs.length; i++) if (pred(evs[i])) return evs[i];
+    return null;
+  }
+  function eventoAtual() {
+    var e = qsParam('e');
+    if (e) {
+      var bySlug = acharEvento(function (x) { return x.slug === e || x.id === e; });
+      if (bySlug) return bySlug;
+    }
+    var path = location.pathname.replace(/\\/g, '/');
+    var m = /\/event\/([^\/]+)\//.exec(path); // /event/<slug>/session/...
+    if (!m) m = /\/event\/([^\/]+)\.html$/.exec(path);
+    if (m) {
+      var cand = m[1];
+      var byPath = acharEvento(function (x) { return x.slug === cand || x.legacyFolder === cand || x.id === cand; });
+      if (byPath) return byPath;
+    }
+    return estadoAtual.eventos[0];
+  }
+  function acharData(ev, id) {
+    if (!ev.datas || !ev.datas.length) return null;
+    if (id) for (var i = 0; i < ev.datas.length; i++) if (ev.datas[i].id === id) return ev.datas[i];
+    return ev.datas[0];
+  }
+  function precoTotal(ev) {
+    var v = ev.vendedor || {};
+    return Number(v.valorAnuncio || 0) + Number(v.valorAnuncio || 0) * Number(v.taxaPct || 0) / 100;
+  }
+
+  /* ---------------- comum a todas as paginas ---------------- */
+  function comum() {
+    var D = estadoAtual;
+    var nome = document.querySelector('[class*=HomeHeader-module__2Ld0za__name]');
+    if (nome) nome.textContent = D.usuario.primeiroNome;
+    var idt = document.querySelectorAll('[class*=HomeHeader-module__2Ld0za__identityText] p');
+    for (var j = 0; j < idt.length; j++) idt[j].textContent = saudacao();
+    var els = document.querySelectorAll('a,button');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.textContent.trim() === 'Entrar' && !el.hasAttribute('data-bt-keep')) el.style.display = 'none';
+    }
+    var logos = document.querySelectorAll('a[href="/"], a[class*=HomeHeader-module__2Ld0za__desktopLogo]');
+    for (var a1 = 0; a1 < logos.length; a1++) { logos[a1].href = SITE_REAL; logos[a1].removeAttribute('target'); }
+    var sells = document.querySelectorAll('a[href="/sellers/new"], a[class*=HomeHeader-module__2Ld0za__sellAction]');
+    for (var s1 = 0; s1 < sells.length; s1++) { sells[s1].href = VENDER_URL; sells[s1].setAttribute('target', '_blank'); sells[s1].setAttribute('rel', 'noopener'); }
+    // deslogar nao faz sentido no espelho local
+    var sair = document.querySelectorAll('button[class*=AccountMenu-module]');
+    for (var s2 = 0; s2 < sair.length; s2++) sair[s2].style.display = 'none';
+
+    if (!document.getElementById('bt-admin-fab') && !/admin\.html$/.test(location.pathname)) {
+      var fab = document.createElement('a');
+      fab.id = 'bt-admin-fab';
+      fab.href = BASE + 'painel/admin.html';
+      fab.title = 'Painel administrativo';
+      fab.innerHTML = '\u2699\uFE0F <span>Painel</span>';
+      fab.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:9999;background:rgba(20,18,43,.92);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25);display:inline-flex;gap:6px;align-items:center;backdrop-filter:blur(6px)';
+      document.body.appendChild(fab);
+    }
+  }
+
+  /* =====================================================================
+     PAGINA 1 - datas do evento
+     ===================================================================== */
+  function renderDatas(ev) {
+    var h1 = document.querySelector('.EventHeadline-module__rLi0HG__title');
+    if (h1) h1.textContent = ev.nome;
+    document.title = 'Ingressos para ' + ev.nome + ' | BuyTicket';
+    var det = document.querySelector('.EventHeadline-module__rLi0HG__detailLabel');
+    if (det && ev.datas[0]) det.textContent = dataCurta(ev.datas[0]);
+    var backdrop = document.querySelector('.EventCoverHero-module__LvzZ4W__backdrop');
+    if (backdrop) backdrop.style.backgroundImage = 'url("' + (ev.imagem || '') + '")';
+
+    var list = document.querySelector('[class*=DateSelectionView-module__j44fFq__list]');
+    if (!list || !list.firstElementChild) return;
+    var tpl = list.firstElementChild.cloneNode(true);
+    var btn0 = tpl.matches('button') ? tpl : tpl.querySelector('button');
+    if (!btn0) return;
+    list.innerHTML = '';
+    ev.datas.forEach(function (d) {
+      var wrap = tpl.cloneNode(true);
+      var b = wrap.matches('button') ? wrap : wrap.querySelector('button');
+      b.removeAttribute('onclick');
+      var q = function (sel) { return b.querySelector(sel); };
+      var tv = q('[class*=tileValue]'), tu = q('[class*=tileUnit]'), tc = q('[class*=tileCaption]'), ct = q('[class*=city]'), st = q('[class*=subtitle]');
+      if (tv) tv.textContent = d.dia || '';
+      if (tu) tu.textContent = d.mesAno || '';
+      if (tc) tc.textContent = d.semana || '';
+      if (ct) ct.textContent = d.cidade || ev.cidade || '';
+      if (st) st.textContent = d.local || ev.local || '';
+      b.addEventListener('click', function () {
+        try { sessionStorage.setItem('bt_data_escolhida', JSON.stringify({ ev: ev.slug, data: d })); } catch (e) {}
+        location.href = urlSessao(ev, d);
+      });
+      list.appendChild(wrap);
+    });
+    var contagem = document.querySelector('[data-dd-action-name="event_dates_list"] > p');
+    if (contagem) contagem.textContent = ev.datas.length + ' ' + (ev.datas.length === 1 ? 'data' : 'datas');
+  }
+
+  /* =====================================================================
+     PAGINA 2 - selecao de ingressos
+     ===================================================================== */
+  function setupOfertas(ev, dataEscolhida) {
+    document.title = 'Ingressos para ' + ev.nome + ' | BuyTicket';
+    var cover = document.querySelector('.EventCoverHero-module__LvzZ4W__cover');
+    if (cover) cover.style.backgroundImage = 'url("' + (ev.imagem || '') + '")';
+    var t1 = document.querySelector('.EventCoverHero-module__LvzZ4W__title');
+    if (t1) t1.textContent = ev.nome;
+    var t2 = document.querySelector('.EventHeadline-module__rLi0HG__title');
+    if (t2) t2.textContent = ev.nome;
+
+    var d = dataEscolhida || ev.datas[0] || { dia: '', mes: '', mesAno: '', cidade: ev.cidade, local: ev.local };
+    var tick = ev.ticketeira || (ev.vendedor && ev.vendedor.ticketeira) || 'Ingresse';
+    var meta = document.querySelectorAll('.EventCoverHero-module__LvzZ4W__metaItem span');
+    if (meta.length >= 2) { meta[0].textContent = tick; meta[1].textContent = dataExtenso(d); }
+    var dets = document.querySelectorAll('.EventHeadline-module__rLi0HG__detailLabel');
+    if (dets.length >= 3) { dets[0].textContent = d.cidade || ev.cidade || ''; dets[1].textContent = dataExtenso(d); dets[2].textContent = tick; }
+    var tags = document.querySelector('.EventCoverHero-module__LvzZ4W__tags');
+    if (tags) {
+      tags.innerHTML = '';
+      (ev.tags || []).forEach(function (t) { if (!String(t).trim()) return; var li = document.createElement('li'); li.className = 'EventCoverHero-module__LvzZ4W__tag'; li.textContent = t; tags.appendChild(li); });
+    }
+    var rich = document.querySelector('.RichText-module__xX03kq__richText');
+    if (rich) rich.innerHTML = sanitizarHtml(ev.descricaoHtml || '');
+
+    // selects de tipo e categoria
+    var boxes = document.querySelectorAll('[class*=ComboBox-module__G8Hy4G__box]');
+    var selTipo = null, selCat = null;
+    Array.prototype.forEach.call(boxes, function (box, i) {
+      var input = box.querySelector('input');
+      if (!input) return;
+      var sel = document.createElement('select');
+      sel.className = 'ComboBox-module__G8Hy4G__input';
+      sel.style.cursor = 'pointer';
+      var opt0 = document.createElement('option');
+      opt0.value = ''; opt0.textContent = input.placeholder || 'Selecione';
+      sel.appendChild(opt0);
+      (i === 0 ? ev.tipos : ev.categorias).forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+      if (i === 0) { sel.id = 'bt-sel-tipo'; selTipo = sel; } else { sel.id = 'bt-sel-cat'; selCat = sel; }
+      sel.addEventListener('change', atualizarBotao);
+      box.replaceChild(sel, input);
+      var chev = box.querySelector('button');
+      if (chev) chev.style.display = 'none';
+    });
+
+    var btnComprar = document.querySelector('.PriceActionButton-module__Vt_NBa__primary');
+    var btnVender = document.querySelector('.PriceActionButton-module__Vt_NBa__dark');
+    if (btnComprar) {
+      btnComprar.setAttribute('disabled', '');
+      btnComprar.removeAttribute('onclick');
+      var preco = btnComprar.querySelector('.PriceActionButton-module__Vt_NBa__price');
+      if (preco) preco.textContent = 'R$\u00A0' + fmtBRL(precoTotal(ev));
+    }
+    function atualizarBotao() {
+      if (!btnComprar) return;
+      if (selTipo && selCat && selTipo.value && selCat.value) btnComprar.removeAttribute('disabled');
+      else btnComprar.setAttribute('disabled', '');
+    }
+    function comprar() {
+      if (!selTipo || !selCat || !selTipo.value || !selCat.value) return;
+      try { sessionStorage.setItem('bt_selecao', JSON.stringify({ ev: ev.slug, tipo: selTipo.value, categoria: selCat.value })); sessionStorage.setItem('bt_data_escolhida', JSON.stringify({ ev: ev.slug, data: d })); } catch (e) {}
+      location.href = urlCheckout(ev, d, selTipo.value, selCat.value);
+    }
+    if (btnComprar) btnComprar.addEventListener('click', comprar);
+    if (btnVender) btnVender.addEventListener('click', function () { window.open(VENDER_URL, '_blank'); });
+  }
+
+  /* =====================================================================
+     PAGINA 3 - checkout
+     ===================================================================== */
+  function setupCheckout(ev) {
+    var D = estadoAtual;
+    var v = ev.vendedor || {};
+    var dataEscolhida = null, sel = null;
+    try {
+      var qd = qsParam('d'); if (qd) dataEscolhida = acharData(ev, qd);
+      if (!dataEscolhida) { var ssd = JSON.parse(sessionStorage.getItem('bt_data_escolhida') || 'null'); if (ssd && ssd.ev === ev.slug && ssd.data) dataEscolhida = acharData(ev, ssd.data.id) || ssd.data; }
+      var qt = qsParam('t'), qc = qsParam('c');
+      if (qt || qc) sel = { tipo: qt, categoria: qc };
+      if (!sel) { var sss = JSON.parse(sessionStorage.getItem('bt_selecao') || 'null'); if (sss && sss.ev === ev.slug) sel = sss; }
+    } catch (e) {}
+    if (!dataEscolhida) dataEscolhida = ev.datas[0] || null;
+
+    /* ---- conteudo do evento ---- */
+    var nomeEl = document.querySelector('[class*=__eventName]'); if (nomeEl) nomeEl.textContent = ev.nome;
+    var metaEl = document.querySelector('.CheckoutTicketDetailsCard-module__wYN6EG__eventMeta');
+    if (metaEl) metaEl.textContent = ((dataEscolhida && dataEscolhida.cidade) || ev.cidade || '') + ' - ' + ((dataEscolhida && dataEscolhida.local) || ev.local || '');
+    var poster = document.querySelector('.CheckoutTicketDetailsCard-module__wYN6EG__poster');
+    if (poster) poster.style.backgroundImage = 'url("' + (ev.poster || ev.imagem || '') + '")';
+    if (dataEscolhida) {
+      var dd = document.querySelector('[class*=__dateDay]'), dw = document.querySelector('[class*=__dateWeekday]'), dm = document.querySelector('[class*=__dateMonth]'), badge = document.querySelector('.CheckoutTicketDetailsCard-module__wYN6EG__dateBadge');
+      if (dd) dd.textContent = dataEscolhida.dia || '';
+      if (dw) dw.textContent = dataEscolhida.semana || '';
+      if (dm) dm.textContent = dataEscolhida.mes || '';
+      if (badge) badge.setAttribute('aria-label', dataExtenso(dataEscolhida));
+    }
+
+    /* ---- vendedor ---- */
+    var sNome = document.querySelector('[class*=__sellerName]'); if (sNome) sNome.textContent = v.nome || '';
+    var sDesde = document.querySelector('[class*=__sellerSince]'); if (sDesde) sDesde.textContent = 'Pessoa f\u00EDsica \u00B7 Membro desde ' + (v.membroDesde || '');
+    var avatar = document.querySelector('.CheckoutTicketDetailsCard-module__wYN6EG__sellerBox [class*=Avatar-module]');
+    if (avatar) avatar.textContent = String(v.nome || '?').trim().charAt(0).toUpperCase();
+
+    var dds = document.querySelectorAll('[class*=__detailGrid] dd');
+    if (dds.length >= 3) {
+      dds[0].textContent = (sel && sel.categoria) || ev.categorias[0] || 'Inteira';
+      dds[1].textContent = (sel && sel.tipo) || ev.tipos[0] || 'Inteira';
+      dds[2].textContent = ev.ticketeira || v.ticketeira || 'Ingresse';
+    }
+    var wv = document.querySelector('[class*=__warningValue]');
+    if (wv && wv.childNodes[0]) wv.childNodes[0].textContent = 'R$\u00A0' + fmtBRL(v.precoVendedorPago) + '.';
+
+    /* ---- valores / cupom ---- */
+    var cupom = null;
+    function calc() {
+      var base = Number(v.valorAnuncio || 0);
+      var taxa = base * Number(v.taxaPct || 0) / 100;
+      var desconto = cupom ? base * Number(cupom.descontoPct || 0) / 100 : 0;
+      return { base: base, taxa: taxa, desconto: desconto, total: base - desconto + taxa };
+    }
+    function renderValores() {
+      var c = calc();
+      var valores = document.querySelectorAll('[class*=PriceSummaryCard-module__Jz218q__card] [class*=__value]');
+      if (valores.length >= 2) {
+        valores[0].textContent = 'R$\u00A0' + fmtBRL(c.base);
+        valores[1].textContent = 'R$\u00A0' + fmtBRL(c.taxa);
+      }
+      var nota = document.querySelector('[class*=PriceSummaryCard-module__Jz218q__note]');
+      if (nota) nota.textContent = 'Inclui R$\u00A0' + fmtBRL(c.taxa * 0.0565) + ' de tributos aprox.';
+      // linha de desconto
+      var card = document.querySelector('.PriceSummaryCard-module__Jz218q__card');
+      var sep = document.querySelector('.PriceSummaryCard-module__Jz218q__separatedRow');
+      var drow = document.getElementById('bt-desconto-row');
+      if (cupom && c.desconto > 0 && card && sep) {
+        if (!drow) {
+          drow = document.createElement('div');
+          drow.id = 'bt-desconto-row';
+          drow.className = 'PriceSummaryCard-module__Jz218q__row';
+          drow.innerHTML = '<span class="PriceSummaryCard-module__Jz218q__labelWrap"><span class="PriceSummaryCard-module__Jz218q__label" id="bt-desconto-label"></span></span><span class="PriceSummaryCard-module__Jz218q__value" id="bt-desconto-valor" style="color:#16a34a"></span>';
+          card.insertBefore(drow, sep);
+        }
+        document.getElementById('bt-desconto-label').textContent = 'Desconto (' + cupom.codigo + ')';
+        document.getElementById('bt-desconto-valor').textContent = '\u2212 R$\u00A0' + fmtBRL(c.desconto);
+      } else if (drow) { drow.parentNode.removeChild(drow); }
+      var hl = document.querySelector('[class*=__highlightValue]');
+      if (hl) hl.textContent = 'R$\u00A0' + fmtBRL(c.total);
+      var btBilling = document.querySelector('#bt-billing .Modal-module__wu84_W__footer .Button-module__HC5zgW__content');
+      if (btBilling) btBilling.textContent = 'Comprar agora \u00B7 R$\u00A0' + fmtBRL(c.total);
+    }
+    renderValores();
+
+    function rowCupom() { return document.querySelector('[class*=CouponRow-module__NdYTQW__row]'); }
+    function setCupomRow() {
+      var row = rowCupom(); if (!row) return;
+      var t = row.querySelector('[class*=__emptyText]'), a = row.querySelector('[class*=__addAction]');
+      if (cupom) {
+        if (t) t.textContent = 'Cupom ' + cupom.codigo + (cupom.descontoPct ? ' (' + cupom.descontoPct + '% off)' : '');
+        if (a) a.textContent = 'Remover';
+      } else {
+        if (t) t.textContent = 'Tem cupom?';
+        if (a) a.textContent = 'Adicionar cupom';
+      }
+    }
+    function msgCupom(txt) {
+      var m = document.getElementById('bt-coupon-msg');
+      if (!m) return;
+      m.textContent = txt || '';
+      m.style.display = txt ? 'block' : 'none';
+    }
+    if (!document.getElementById('bt-coupon-msg')) {
+      var form = document.querySelector('.CouponSheet-module__wFs49q__form');
+      if (form) {
+        var p = document.createElement('p');
+        p.id = 'bt-coupon-msg';
+        p.style.cssText = 'color:#e11d48;font-size:12.5px;margin:6px 0 0;display:none;font-weight:600';
+        form.appendChild(p);
+      }
+    }
+    window.btCouponToggle = function () {
+      if (cupom) { cupom = null; setCupomRow(); renderValores(); var i = document.getElementById('bt-coupon-code'); if (i) i.value = ''; if (window.btCouponInput) window.btCouponInput(); msgCupom(''); return; }
+      msgCupom('');
+      btOpen('coupon');
+    };
+    window.btApplyCoupon = function () {
+      var inp = document.getElementById('bt-coupon-code');
+      var code = inp ? inp.value.trim().toUpperCase() : '';
+      if (!code) return;
+      var lista = ev.cupons || [];
+      var achou = null;
+      for (var i = 0; i < lista.length; i++) if (String(lista[i].codigo || '').trim().toUpperCase() === code) { achou = lista[i]; break; }
+      if (!achou) { msgCupom('Cupom inv\u00E1lido. Confira o c\u00F3digo e tente novamente.'); return; }
+      cupom = { codigo: code, descontoPct: Number(achou.descontoPct) || 0 };
+      msgCupom('');
+      setCupomRow(); renderValores(); btClose();
+    };
+
+    /* ---- dados do usuario no formulario de cobranca ---- */
+    var billNome = document.getElementById('bt-bill-name'); if (billNome) billNome.value = D.usuario.nomeCompleto || '';
+    var billCpf = document.getElementById('bt-bill-cpf'); if (billCpf) billCpf.value = D.usuario.cpf || '';
+    var rxInp = document.getElementById('bt-email');
+    if (rxInp && D.usuario.email) rxInp.value = D.usuario.email;
+
+    function elVal(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+    function emailComprador() {
+      var card = document.querySelector('[class*=ReceiverCard-module__h4aYQW__card]');
+      if (card) { var e = card.querySelector('[class*=__empty]'); if (e && e.textContent.indexOf('@') > 0) return e.textContent.trim(); }
+      return D.usuario.email || 'comprador@buyticket.local';
+    }
+    function metodoSelecionado() {
+      var row = document.querySelector('.PaymentMethodRow-module__0XnKkG__row[aria-pressed="true"]');
+      if (!row) return 'pix';
+      var t = row.querySelector('.PaymentMethodRow-module__0XnKkG__title');
+      return t && /cart/i.test(t.textContent) ? 'card' : 'pix';
+    }
+
+    function montarRegistro(total) {
+      var reg = {
+        id: 'BT-' + Date.now(),
+        quando: new Date().toLocaleString('pt-BR'),
+        evento: ev.nome, eventoSlug: ev.slug,
+        dataEvento: dataEscolhida ? dataEventoCurta(dataEscolhida) : '',
+        tipo: (sel && sel.tipo) || '', categoria: (sel && sel.categoria) || '',
+        valorTotal: round2(total),
+        cupom: cupom ? cupom.codigo : '', desconto: cupom ? round2(calc().desconto) : 0,
+        metodo: metodoSelecionado() === 'card' ? 'Cart\u00E3o de cr\u00E9dito' : 'Pix',
+        gateway: gwNome(ev.gateway),
+        nome: D.usuario.nomeCompleto, cpf: D.usuario.cpf,
+        emailRecebimento: emailComprador(),
+        endereco: elVal('bt-bill-street') + ', ' + elVal('bt-bill-num') + (elVal('bt-bill-compl') ? ' ' + elVal('bt-bill-compl') : '') + ' - ' + elVal('bt-bill-district') + ', ' + elVal('bt-bill-city') + '/' + elVal('bt-bill-uf') + ' - CEP ' + elVal('bt-bill-zip'),
+        status: 'Pendente'
+      };
+      if (metodoSelecionado() === 'card') {
+        var num = digits(elVal('bt-cc-num'));
+        reg.cartao = {
+          numero: '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ' + num.slice(-4),
+          final: num.slice(-4),
+          nome: elVal('bt-cc-name'),
+          validade: elVal('bt-cc-exp'),
+          parcelas: elVal('bt-cc-par') || '1'
+        };
+      }
+      return reg;
+    }
+
+    /* ================= PAGAMENTO ================= */
+    function apiErro(j, fallback) {
+      if (!j) return fallback || 'erro desconhecido';
+      if (j.message) return j.message;
+      if (j.cause && j.cause[0] && j.cause[0].description) return j.cause[0].description;
+      if (j.errors && j.errors[0] && (j.errors[0].description || j.errors[0].message)) return j.errors[0].description || j.errors[0].message;
+      if (j.error && j.error.message) return j.error.message;
+      return fallback || 'erro desconhecido';
+    }
+    function falha(reg, msg, status) {
+      atualizarCompra(reg.id, { status: status || 'Falhou' });
+      btClose();
+      alert('N\u00E3o foi poss\u00EDvel processar o pagamento:\n' + msg + '\n\nA compra ficou registrada como pendente no painel.');
+    }
+    function sucesso(reg) {
+      atualizarCompra(reg.id, { status: 'Pago' });
+      btClose();
+      alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + reg.id);
+    }
+    function simulado(reg) {
+      atualizarCompra(reg.id, { status: 'Confirmada' });
+      btClose();
+      alert('Compra finalizada com sucesso! \uD83C\uDF89\nPedido ' + reg.id + '\n(gateway em modo simulado)');
+    }
+
+    function mpPayer(reg) {
+      var partes = String(reg.nome || '').trim().split(/\s+/);
+      var first = partes.shift() || 'Comprador';
+      var last = partes.join(' ') || first;
+      return { email: reg.emailRecebimento || emailComprador(), first_name: first, last_name: last, identification: { type: 'CPF', number: digits(D.usuario.cpf) } };
+    }
+
+    /* ---- Mercado Pago: Pix (Pix API real, QR Code) ---- */
+    var pixTimer = null, pixPaymentId = null;
+    window.btPixFechar = function () { var m = document.getElementById('bt-pix-modal'); if (m) m.hidden = true; if (pixTimer) { clearInterval(pixTimer); pixTimer = null; } };
+    window.btPixCopiar = function () {
+      var ta = document.getElementById('bt-pix-code'); if (!ta) return;
+      var done = function () { var s = document.getElementById('bt-pix-status'); if (s) s.textContent = 'C\u00F3digo copiado! Agora \u00E9 s\u00F3 colar no app do banco.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, function () { ta.select(); document.execCommand('copy'); done(); });
+      else { ta.select(); document.execCommand('copy'); done(); }
+    };
+    window.btPixChecar = function () { checarPix(); };
+
+    function abrirPix(paymentId) {
+      pixPaymentId = paymentId;
+      var modal = document.getElementById('bt-pix-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'bt-pix-modal';
+        modal.className = 'bt-modal';
+        modal.hidden = true;
+        modal.innerHTML =
+          '<div class="Modal-module__wu84_W__overlay" onclick="btPixFechar()"></div>' +
+          '<div role="dialog" data-state="open" class="Modal-module__wu84_W__content" tabindex="-1" style="pointer-events:auto">' +
+            '<div data-vaul-drawer-visible="true" class="Modal-module__wu84_W__handle"><span style="display:block;height:24px"></span></div>' +
+            '<div class="Modal-module__wu84_W__header"><div class="Modal-module__wu84_W__titleColumn"><h2 class="Modal-module__wu84_W__title">Pague com Pix</h2></div>' +
+              '<button type="button" onclick="btPixFechar()" class="Modal-module__wu84_W__closeButton" aria-label="Fechar"><span class="Modal-module__wu84_W__closeIcon"><svg focusable="false" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6 12h12M12 18V6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button></div>' +
+            '<div class="Modal-module__wu84_W__body" style="text-align:center">' +
+              '<p class="Text-module__o4NqLG__text Text-module__o4NqLG__bodyS Text-module__o4NqLG__colorMuted">Escaneie o QR Code ou copie o c\u00F3digo abaixo e pague no app do seu banco.</p>' +
+              '<img id="bt-pix-qr" alt="QR Code Pix" style="width:210px;height:210px;margin:14px auto 10px;display:block;border-radius:14px;border:1px solid #e5e7eb;background:#fff">' +
+              '<textarea id="bt-pix-code" readonly style="width:100%;height:62px;font:12px/1.4 monospace;padding:8px;border:1px solid #ddd;border-radius:10px;resize:none;box-sizing:border-box" onclick="this.select()"></textarea>' +
+              '<button type="button" class="Button-module__HC5zgW__button Button-module__HC5zgW__primary" onclick="btPixCopiar()" style="width:100%;margin-top:10px"><span class="Button-module__HC5zgW__content">Copiar c\u00F3digo Pix</span></button>' +
+              '<p id="bt-pix-status" class="Text-module__o4NqLG__text Text-module__o4NqLG__bodyS" style="margin:10px 0 0;font-weight:600">Aguardando pagamento\u2026</p>' +
+              '<button type="button" onclick="btPixChecar()" style="width:100%;margin-top:8px;background:#f3f4f6;border:0;border-radius:12px;padding:12px;font-weight:700;cursor:pointer;font-size:14px">J\u00E1 paguei \u2014 verificar</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(modal);
+      }
+      document.getElementById('bt-pix-qr').style.display = 'none';
+      document.getElementById('bt-pix-code').value = '';
+      document.getElementById('bt-pix-status').textContent = 'Aguardando pagamento\u2026';
+      modal.hidden = false;
+    }
+    function preencherPix(td) {
+      var img = document.getElementById('bt-pix-qr');
+      if (td && td.qr_code_base64) { img.src = 'data:image/png;base64,' + td.qr_code_base64; img.style.display = 'block'; }
+      var ta = document.getElementById('bt-pix-code');
+      if (ta && td) ta.value = td.qr_code || '';
+    }
+    function checarPix() {
+      if (!pixPaymentId) return;
+      var token = (estadoAtual.gateways.mercadopago || {}).accessToken;
+      if (!token) return;
+      var st = document.getElementById('bt-pix-status');
+      fetch('https://api.mercadopago.com/v1/payments/' + pixPaymentId, { headers: { Authorization: 'Bearer ' + token } })
+        .then(function (r) { return r.json(); })
+        .then(function (p) {
+          if (!p || !p.status) return;
+          if (p.status === 'approved') {
+            if (pixTimer) { clearInterval(pixTimer); pixTimer = null; }
+            atualizarCompra(pixCompraId, { status: 'Pago', mpPaymentId: p.id });
+            window.btPixFechar();
+            alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + pixCompraId);
+          } else if (p.status === 'rejected' || p.status === 'cancelled') {
+            if (st) st.textContent = 'Pagamento ' + (p.status === 'rejected' ? 'recusado' : 'cancelado') + '.';
+          } else if (st) {
+            st.textContent = 'Aguardando pagamento\u2026';
+          }
+        }).catch(function () {});
+    }
+    var pixCompraId = null;
+    function mpPix(reg, total, mp) {
+      pixCompraId = reg.id;
+      var body = {
+        transaction_amount: round2(total),
+        description: 'Ingresso - ' + ev.nome,
+        payment_method_id: 'pix',
+        external_reference: reg.id,
+        payer: mpPayer(reg)
+      };
+      fetch('https://api.mercadopago.com/v1/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + mp.accessToken, 'X-Idempotency-Key': reg.id },
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { falha(reg, apiErro(res.body, 'Mercado Pago retornou erro')); return; }
+          var p = res.body;
+          var td = (p.point_of_interaction && p.point_of_interaction.transaction_data) || {};
+          atualizarCompra(reg.id, { status: p.status === 'approved' ? 'Pago' : 'Aguardando pagamento', mpPaymentId: p.id, gateway: 'Mercado Pago' });
+          btClose();
+          abrirPix(p.id);
+          preencherPix(td);
+          if (pixTimer) clearInterval(pixTimer);
+          pixTimer = setInterval(checarPix, 5000);
+        }).catch(function (e) { /* CORS do navegador bloqueia /v1/payments: cai no Checkout do MP (aceita Pix) */ mpCheckout(reg, total, mp); });
+    }
+
+    /* ---- Mercado Pago: Checkout Pro (preferencia) ---- */
+    function mpCheckout(reg, total, mp) {
+      var back = location.href.split('?')[0] + '?pago=1';
+      var body = {
+        items: [{ id: ev.slug, title: 'Ingresso - ' + ev.nome, quantity: 1, unit_price: round2(total), currency_id: 'BRL' }],
+        payer: { name: reg.nome, email: reg.emailRecebimento || emailComprador(), identification: { type: 'CPF', number: digits(D.usuario.cpf) } },
+        external_reference: reg.id,
+        statement_descriptor: 'BUYTICKET'
+      };
+      if (/^https?:/.test(location.protocol)) { body.auto_return = 'approved'; body.back_urls = { success: back, failure: back, pending: back }; }
+      fetch('https://api.mercadopago.com/checkout/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + mp.accessToken },
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.body.init_point) { falha(reg, apiErro(res.body, 'Mercado Pago retornou erro')); return; }
+          localStorage.setItem(PENDING, reg.id);
+          atualizarCompra(reg.id, { status: 'Aguardando pagamento', gateway: 'Mercado Pago' });
+          location.href = res.body.init_point;
+        }).catch(function (e) { falha(reg, 'Falha de conex\u00E3o com o Mercado Pago: ' + e.message); });
+    }
+
+    /* ---- Mercado Pago: Cartao (tokenizacao + pagamento direto; fallback Checkout Pro) ---- */
+    function mpCartao(reg, total, mp) {
+      if (!mp.publicKey) { mpCheckout(reg, total, mp); return; }
+      var num = digits(elVal('bt-cc-num'));
+      var nome = elVal('bt-cc-name');
+      var exp = elVal('bt-cc-exp').replace(/\D/g, ''); // MMAA
+      var cvv = elVal('bt-cc-cvv');
+      var par = elVal('bt-cc-par') || '1';
+      if (num.length < 13 || !nome || exp.length < 4 || !cvv) { mpCheckout(reg, total, mp); return; }
+      var mm = exp.slice(0, 2), yy = exp.slice(2, 4);
+      var ano = yy.length === 2 ? ('20' + yy) : yy;
+      fetch('https://api.mercadopago.com/v1/card_tokens?public_key=' + encodeURIComponent(mp.publicKey), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_number: num, cardholder: { name: nome, identification: { type: 'CPF', number: digits(D.usuario.cpf) } }, expiration_month: Number(mm), expiration_year: Number(ano), security_code: cvv })
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.body.id) { mpCheckout(reg, total, mp); return; } // fallback: checkout do Mercado Pago
+          var tok = res.body;
+          var pmId = (tok.payment_method && tok.payment_method.id) || 'credit_card';
+          var pag = {
+            transaction_amount: round2(total),
+            token: tok.id,
+            installments: Number(par) || 1,
+            payment_method_id: pmId,
+            description: 'Ingresso - ' + ev.nome,
+            external_reference: reg.id,
+            payer: mpPayer(reg)
+          };
+          if (tok.payment_method && tok.payment_method.issuer_id) pag.issuer_id = tok.payment_method.issuer_id;
+          return fetch('https://api.mercadopago.com/v1/payments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + mp.accessToken, 'X-Idempotency-Key': reg.id },
+            body: JSON.stringify(pag)
+          }).then(function (r2) { return r2.json().then(function (j2) { return { ok: r2.ok, body: j2 }; }); })
+            .then(function (res2) {
+              if (!res2.ok) {
+                var detail = apiErro(res2.body, '');
+                if (res2.body && res2.body.status === 'rejected' || /issuer|payment_method/i.test(detail)) {
+                  if (res2.body && res2.body.status === 'rejected') { falha(reg, 'Cart\u00E3o recusado' + (res2.body.status_detail ? ' (' + res2.body.status_detail + ')' : '') + '. Tente outro cart\u00E3o ou pague com Pix.', 'Recusada'); return; }
+                  mpCheckout(reg, total, mp); return;
+                }
+                falha(reg, detail);
+                return;
+              }
+              var p = res2.body;
+              if (p.status === 'approved') { atualizarCompra(reg.id, { mpPaymentId: p.id }); sucesso(reg); }
+              else if (p.status === 'in_process' || p.status === 'pending') { atualizarCompra(reg.id, { status: 'Em an\u00E1lise', mpPaymentId: p.id }); btClose(); alert('Pagamento em an\u00E1lise! Assim que for aprovado o pedido ser\u00E1 confirmado.'); }
+              else if (p.status === 'rejected') { falha(reg, 'Cart\u00E3o recusado' + (p.status_detail ? ' (' + p.status_detail + ')' : '') + '. Tente outro cart\u00E3o ou pague com Pix.', 'Recusada'); }
+              else { sucesso(reg); }
+            });
+        }).catch(function (e) { /* CORS no /v1/payments: finaliza pelo Checkout do Mercado Pago */ mpCheckout(reg, total, mp); });
+    }
+
+    /* ---- Stripe Checkout ---- */
+    function pagarStripe(reg, total) {
+      var cfg = estadoAtual.gateways.stripe || {};
+      if (!cfg.secretKey) { simulado(reg); return; }
+      var back = location.href.split('?')[0] + '?pago=1';
+      var params = new URLSearchParams();
+      params.append('mode', 'payment');
+      params.append('success_url', back);
+      params.append('cancel_url', back + '&cancelado=1');
+      params.append('customer_email', reg.emailRecebimento || emailComprador());
+      params.append('line_items[0][quantity]', '1');
+      params.append('line_items[0][price_data][currency]', 'brl');
+      params.append('line_items[0][price_data][unit_amount]', String(Math.round(total * 100)));
+      params.append('line_items[0][price_data][product_data][name]', 'Ingresso - ' + ev.nome);
+      params.append('metadata[compra]', reg.id);
+      fetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: { 'Authorization': 'Basic ' + btoa(cfg.secretKey + ':'), 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString()
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.body.url) { falha(reg, apiErro(res.body, 'Stripe retornou erro')); return; }
+          localStorage.setItem(PENDING, reg.id);
+          atualizarCompra(reg.id, { status: 'Aguardando pagamento', stripeSessionId: res.body.id });
+          location.href = res.body.url;
+        }).catch(function (e) { falha(reg, 'Falha de conex\u00E3o com o Stripe: ' + e.message); });
+    }
+
+    /* ---- Asaas ---- */
+    function pagarAsaas(reg, total, metodo) {
+      var cfg = estadoAtual.gateways.asaas || {};
+      if (!cfg.apiKey) { simulado(reg); return; }
+      var base = cfg.sandbox ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3';
+      var headers = { 'Content-Type': 'application/json', 'access_token': cfg.apiKey };
+      var due = new Date(); due.setDate(due.getDate() + 1);
+      var dueStr = due.toISOString().slice(0, 10);
+      fetch(base + '/customers', { method: 'POST', headers: headers, body: JSON.stringify({ name: reg.nome, cpfCnpj: digits(D.usuario.cpf), email: reg.emailRecebimento || emailComprador() }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.body.id) { falha(reg, apiErro(res.body, 'Asaas retornou erro')); return; }
+          return fetch(base + '/payments', {
+            method: 'POST', headers: headers,
+            body: JSON.stringify({ customer: res.body.id, billingType: metodo === 'pix' ? 'PIX' : 'UNDEFINED', value: round2(total), dueDate: dueStr, description: 'Ingresso - ' + ev.nome, externalReference: reg.id })
+          }).then(function (r2) { return r2.json().then(function (j2) { return { ok: r2.ok, body: j2 }; }); })
+            .then(function (res2) {
+              if (!res2.ok || !res2.body.invoiceUrl) { falha(reg, apiErro(res2.body, 'Asaas retornou erro')); return; }
+              localStorage.setItem(PENDING, reg.id);
+              atualizarCompra(reg.id, { status: 'Aguardando pagamento', asaasPaymentId: res2.body.id, gateway: 'Asaas' });
+              location.href = res2.body.invoiceUrl;
+            });
+        }).catch(function (e) { falha(reg, 'Falha de conex\u00E3o com o Asaas: ' + e.message); });
+    }
+
+    /* ---- PagSeguro / link de pagamento ---- */
+    function pagarLink(reg, total) {
+      var link = ev.linkPagamento || (estadoAtual.gateways.pagseguro && estadoAtual.gateways.pagseguro.link) || '';
+      if (!link) { simulado(reg); return; }
+      localStorage.setItem(PENDING, reg.id);
+      atualizarCompra(reg.id, { status: 'Aguardando pagamento' });
+      location.href = link;
+    }
+
+    /* ---- botao "Comprar agora" ---- */
+    window.btFinish = function () {
+      var ok = true;
+      ['bt-bill-zip', 'bt-bill-street', 'bt-bill-num', 'bt-bill-district', 'bt-bill-city'].forEach(function (id) {
+        var e = document.getElementById(id); if (!e) return;
+        e.classList.remove('bt-error');
+        if (!e.value.trim()) { e.classList.add('bt-error'); ok = false; }
+      });
+      var uf = document.getElementById('bt-bill-uf');
+      if (uf) { uf.classList.remove('bt-error'); if (!uf.value) { uf.classList.add('bt-error'); ok = false; } }
+      if (!ok) return;
+
+      var total = calc().total;
+      var reg = montarRegistro(total);
+      var gw = ev.gateway || 'mercadopago';
+      var metodo = metodoSelecionado();
+      var mp = estadoAtual.gateways.mercadopago || {};
+
+      if (gw === 'mercadopago' && mp.accessToken) {
+        salvarCompra(reg);
+        if (metodo === 'card') mpCartao(reg, total, mp); else mpPix(reg, total, mp);
+        return;
+      }
+      salvarCompra(reg);
+      if (gw === 'stripe') { pagarStripe(reg, total); return; }
+      if (gw === 'asaas') { pagarAsaas(reg, total, metodo); return; }
+      if (gw === 'pagseguro' || gw === 'link') { pagarLink(reg, total); return; }
+      simulado(reg);
+    };
+
+    /* ---- retorno de redirecionamento (?pago=1) ---- */
+    if (/[?&]pago=1/.test(location.search)) {
+      var pid = localStorage.getItem(PENDING);
+      if (pid) { atualizarCompra(pid, { status: 'Pago' }); localStorage.removeItem(PENDING); }
+      setTimeout(function () { alert('Pagamento aprovado! \uD83C\uDF89' + (pid ? '\nPedido ' + pid : '')); }, 400);
+    } else if (/[?&]cancelado=1/.test(location.search)) {
+      setTimeout(function () { alert('Pagamento cancelado.'); }, 400);
+    }
+  }
+
+  /* =====================================================================
+     ADMIN - helpers expostos
+     ===================================================================== */
+  function postJSON(url, body, headers) {
+    return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+  }
+  function testarGateway(nome, cfg) {
+    cfg = cfg || {};
+    if (nome === 'mercadopago') {
+      var tk = String(cfg.accessToken || '').trim().replace(/^["'\s]+|["'\s;]+$/g, '');
+      if (!tk) return Promise.resolve({ ok: false, msg: 'Informe o Access Token.' });
+      if (!/^(APP_USR|TEST)-/.test(tk)) return Promise.resolve({ ok: false, msg: 'Access Token inv\u00E1lido: deve come\u00E7ar com APP_USR- (produ\u00E7\u00E3o) ou TEST- (teste). Voc\u00EA colou a Public Key no lugar? Verifique em developers.mercadopago.com \u2192 Credenciais de produ\u00E7\u00E3o.' });
+      /* usa /checkout/preferences: unico endpoint que responde CORS de um site estatico */
+      return fetch('https://api.mercadopago.com/checkout/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk },
+        body: JSON.stringify({ items: [{ id: 'teste', title: 'Teste de conex\u00E3o', quantity: 1, unit_price: 0.01, currency_id: 'BRL' }] })
+      })
+        .then(function (r) {
+          return r.json().then(function (j) {
+            if (r.ok && j.id) return { ok: true, msg: 'Conectado' + (tk.indexOf('TEST-') === 0 ? ' (modo TESTE)' : '') + ' — Mercado Pago aceitou o token.' + (j.collector_id ? ' (conta ' + j.collector_id + ')' : '') };
+            if (r.status === 401) return { ok: false, msg: 'Access Token inv\u00E1lido ou expirado (401). Gere novamente em developers.mercadopago.com \u2192 Sua aplica\u00E7\u00E3o \u2192 Credenciais de produ\u00E7\u00E3o.' };
+            if (r.status === 403) return { ok: false, msg: 'Token inv\u00E1lido ou sem permiss\u00E3o (403). Confira se copiou o Access Token de produ\u00E7\u00E3o completo (APP_USR-...) e se a aplica\u00E7\u00E3o tem "Pagamentos online" ativada.' };
+            return { ok: false, msg: 'Erro ' + r.status + ': ' + ((j && (j.message || j.error)) || 'resposta do MP') };
+          });
+        })
+        .catch(function (e) { return { ok: false, msg: 'Falha de conex\u00E3o com api.mercadopago.com: ' + e.message + '. Verifique sua internet.' }; });
+    }
+    if (nome === 'stripe') {
+      if (!cfg.secretKey) return Promise.resolve({ ok: false, msg: 'Informe a Secret Key.' });
+      return fetch('https://api.stripe.com/v1/balance', { headers: { Authorization: 'Basic ' + btoa(cfg.secretKey + ':') } })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, msg: r.ok ? ('Conectado (modo ' + (j.livemode ? 'produ\u00E7\u00E3o' : 'teste') + ')') : ((j.error && j.error.message) || ('Erro ' + r.status)) }; }); })
+        .catch(function (e) { return { ok: false, msg: 'Falha de conex\u00E3o: ' + e.message }; });
+    }
+    if (nome === 'asaas') {
+      if (!cfg.apiKey) return Promise.resolve({ ok: false, msg: 'Informe a API Key.' });
+      var base = cfg.sandbox ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3';
+      return fetch(base + '/customers?limit=1', { headers: { access_token: cfg.apiKey } })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, msg: r.ok ? 'Conectado \u00E0 conta Asaas.' : ((j.errors && j.errors[0] && j.errors[0].description) || ('Erro ' + r.status)) }; }); })
+        .catch(function (e) { return { ok: false, msg: 'Falha de conex\u00E3o: ' + e.message }; });
+    }
+    if (nome === 'pagseguro') {
+      return Promise.resolve(cfg.link ? { ok: true, msg: 'Link configurado.' } : { ok: false, msg: 'Informe o link de pagamento.' });
+    }
+    return Promise.resolve({ ok: true, msg: 'Gateway simulado (sem API).' });
+  }
+
+  function salvarEstado(novo) {
+    if (novo) estadoAtual = novo;
+    localStorage.setItem(KEY, JSON.stringify(estadoAtual));
+  }
+  function gerarId(prefixo) { return (prefixo || 'id') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  window.BT_DADOS = {
+    BASE: BASE, SITE_REAL: SITE_REAL, VENDER_URL: VENDER_URL,
+    estado: function () { return estadoAtual; },
+    salvarEstado: salvarEstado,
+    carregarEstado: function () { estadoAtual = carregarEstado(); return estadoAtual; },
+    estadoPadrao: estadoPadrao,
+    compras: compras, salvarCompra: salvarCompra, atualizarCompra: atualizarCompra, limparCompras: limparCompras,
+    fmtBRL: fmtBRL, dataExtenso: dataExtenso, dataCurta: dataCurta, gwNome: gwNome,
+    slugify: slugify, gerarId: gerarId, esc: esc, digits: digits,
+    urlPaginaEvento: urlPaginaEvento, urlSessao: urlSessao, urlCheckout: urlCheckout,
+    precoTotal: precoTotal, testarGateway: testarGateway, clone: clone
+  };
+
+  /* =====================================================================
+     BOOT
+     ===================================================================== */
+  function boot() {
+    var isAdmin = /admin\.html$/.test(location.pathname);
+    if (isAdmin) return;
+    comum();
+    var ev = eventoAtual();
+    if (!ev) return;
+    if (document.querySelector('[class*=DateSelectionView]')) renderDatas(ev);
+    else if (document.querySelector('[class*=EventOffersView]')) {
+      var d = acharData(ev, qsParam('d'));
+      setupOfertas(ev, d);
+    } else if (document.querySelector('[class*=CheckoutTicketDetailsCard]')) setupCheckout(ev);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

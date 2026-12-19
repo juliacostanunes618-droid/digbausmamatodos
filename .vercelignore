@@ -1,0 +1,5 @@
+extras
+supabase
+node_modules
+.git
+*.readme

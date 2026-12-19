@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.mercadopago.com https://api.mercadopago.com https://api.stripe.com https://api.asaas.com https://sandbox.asaas.com; font-src 'self' data:; frame-src *; object-src 'none'; base-uri 'self'; form-action *"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel administrativo | BuyTicket</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">B</div>
+      <div><strong>BuyTicket</strong><small>Painel administrativo</small></div>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-action="ir" data-view="visao">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Visão geral
+      </button>
+      <button class="nav-item" data-action="ir" data-view="eventos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v3Z"/><path d="M14 5v14"/></svg>
+        Eventos
+      </button>
+      <div class="nav-label">Evento selecionado</div>
+      <button class="nav-item" data-action="ir" data-view="datas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+        Datas
+      </button>
+      <button class="nav-item" data-action="ir" data-view="ingressos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22 2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8Z"/><circle cx="7" cy="7" r="1.5"/></svg>
+        Tipos e categorias
+      </button>
+      <button class="nav-item" data-action="ir" data-view="checkout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+        Checkout e vendedor
+      </button>
+      <button class="nav-item" data-action="ir" data-view="pagamentos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+        Pagamentos
+      </button>
+      <button class="nav-item" data-action="ir" data-view="compras">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></svg>
+        Compras <span class="pill" id="nav-compras-count">0</span>
+      </button>
+      <div class="nav-label">Sistema</div>
+      <button class="nav-item" data-action="ir" data-view="config">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Usuário e configurações
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <a href="../index.html" target="_blank" rel="noopener noreferrer">Abrir site ↗</a>
+      <span>Dados salvos neste navegador (localStorage)</span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 id="view-title">Visão geral</h1>
+      <div class="top-actions">
+        <label class="ev-select" id="ev-select-wrap">Evento
+          <select id="ev-select"></select>
+        </label>
+        <a class="btn btn-soft btn-sm" id="btn-ver-site" target="_blank" rel="noopener noreferrer">Ver página do evento ↗</a>
+      </div>
+    </header>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+<div id="toasts"></div>
+
+<script src="../bt-dados.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
