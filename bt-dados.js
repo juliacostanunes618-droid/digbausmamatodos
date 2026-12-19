@@ -14,6 +14,8 @@
 
   var DESCRICAO_EV1 = '<p>\uD83C\uDF89 <strong>Réveillon Spettacolo 2027 | P12 Jurerê</strong><br><strong>Horário:</strong> Horário do show e abertura dos portões a partir das 22h.</p><p>O P12 em Jurerê Internacional celebra 19 anos de história com a 19ª edição do Réveillon Spettacolo, oferecendo gastronomia com open food exclusivo, open bar premium, atrações de música eletrônica, performances do Grupo Tholl e show de fogos.</p><p>\uD83D\uDD34 <strong>Acesso E Transferência:</strong> Ingresse: Solicite o e-mail do comprador pelo chat da BuyTicket e transfira o QR Code para a conta dele na Ingresse.</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket é um marketplace secundário, não definimos o valor de nenhum ingresso. Os preços são estabelecidos pelos vendedores com base na oferta, demanda e localização do assento. Sempre exibimos a opção mais barata disponível primeiro.</p>';
 
+  var DESCRICAO_EV2 = '<p>\uD83C\uDFA4 <strong>Luan Santana – Registro Histórico #2</strong></p><p>Prepare-se para o espetáculo Registro Histórico #2, uma celebração imperdível da carreira de Luan Santana. O cantor apresenta hits que marcaram sua trajetória e dominam as paradas de sucesso. A turnê passará por Rio De Janeiro - RJ, Porto Alegre - RS, Fortaleza - CE, Salvador - BA, São José Do Rio Preto - SP, Ribeirão Preto - SP, Cariacica - ES e João Pessoa - PB.</p><p>\uD83D\uDD34 <strong>Acesso E Transferência:</strong> <a href="https://ajuda.buyticketbrasil.com/hc/pt-br/articles/35662914387220-Transfer%C3%AAncia-de-ingressos-Como-funciona-em-cada-ticketeira-plataforma" target="_blank" rel="noopener noreferrer"><strong>Clique aqui e confira como transferir ou receber seu ingresso.</strong></a></p><p>\u26A0\uFE0F <strong>Restrições:</strong> O local do evento possui algumas restrições. Por gentileza, verifique no link oficial, antes de comparecer ao evento</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket é um marketplace secundário, não definimos o valor de nenhum ingresso. Os preços são estabelecidos pelos vendedores com base na oferta, demanda e localização do assento. Sempre exibimos a opção mais barata disponível primeiro.</p>';
+
   /* ---------------- estado padrao ---------------- */
   function evento1() {
     return {
@@ -39,9 +41,37 @@
     };
   }
 
+  function evento2() {
+    return {
+      id: 'ev-2',
+      slug: 'luansantana-registrohistorico2026',
+      nome: 'Luan Santana - Registro Histórico 2026',
+      cidade: 'São Paulo',
+      local: 'Mercado Livre Arena Pacaembu',
+      imagem: 'https://assets.buyticketbrasil.com/events/35bb3bfd-3829-45af-87eb-540b4a4922d4/flyer/eb11e04c-0b9d-447f-a28b-c5d3fa005bd8',
+      poster: '',
+      ticketeira: 'Ingresse',
+      tags: ['Destaque', 'Sertanejo'],
+      descricaoHtml: DESCRICAO_EV2,
+      gateway: 'mercadopago',
+      linkPagamento: '',
+      legacyFolder: 'luansantana-registrohistorico2026',
+      legacySessions: { d1: 'fc37dcb0-294a-4198-b6a9-9909184fc92f', d2: '2c64c1c0-4be5-491e-b48a-0e4116946164' },
+      datas: [
+        { id: 'd1', dia: '19', mesAno: 'Dez 2026', mes: 'Dezembro', semana: 'Sábado', cidade: 'São Paulo', local: 'Mercado Livre Arena Pacaembu' },
+        { id: 'd2', dia: '20', mesAno: 'Dez 2026', mes: 'Dezembro', semana: 'Domingo', cidade: 'São Paulo', local: 'Mercado Livre Arena Pacaembu' }
+      ],
+      tipos: ['Inteira', 'Meia-entrada'],
+      categorias: ['Pista', 'Cadeira', 'Camarote'],
+      cupons: [],
+      vendedor: { nome: 'Carlos M.', membroDesde: 'dez/2026', ticketeira: 'Ingresse', precoVendedorPago: 140, valorAnuncio: 150, taxaPct: 10 }
+    };
+  }
+
   function estadoPadrao() {
     return {
       versao: 2,
+      migracao: 2,
       usuario: { primeiroNome: 'Marileide Cordeiro', nomeCompleto: 'MARILEIDE CORDEIRO DA SILVA', cpf: '027.251.116-17', email: '' },
       gateways: {
         mercadopago: { publicKey: '', accessToken: '' },
@@ -49,7 +79,7 @@
         asaas: { apiKey: '', sandbox: true },
         pagseguro: { link: '' }
       },
-      eventos: [evento1()]
+      eventos: [evento1(), evento2()]
     };
   }
 
@@ -71,6 +101,12 @@
         if (v1.vendedor) { for (var k2 in v1.vendedor) if (v1.vendedor[k2] !== undefined) ev.vendedor[k2] = v1.vendedor[k2]; ev.ticketeira = ev.vendedor.ticketeira || ev.ticketeira; }
         if (v1.mp) { s.gateways.mercadopago = { publicKey: v1.mp.publicKey || '', accessToken: v1.mp.accessToken || '' }; }
       }
+    }
+    // migracao: adiciona o evento Luan Santana em estados salvos antes dele existir
+    if (!s.migracao || s.migracao < 2) {
+      var temEv2 = s.eventos.some(function (e) { return e.slug === 'luansantana-registrohistorico2026'; });
+      if (!temEv2) s.eventos.push(evento2());
+      s.migracao = 2;
     }
     // sane defaults
     var def = estadoPadrao();
@@ -149,8 +185,9 @@
   }
   function urlSessao(ev, d) {
     var did = d && d.id ? '&d=' + encodeURIComponent(d.id) : '';
-    if (ev.legacyFolder && ev.legacySessionId) {
-      return BASE + 'eventos/' + ev.legacyFolder + '/session/' + ev.legacySessionId + '.html' + (did ? '?' + did.slice(1) : '');
+    if (ev.legacyFolder) {
+      var sid = (ev.legacySessions && d && ev.legacySessions[d.id]) || ev.legacySessionId;
+      if (sid) return BASE + 'eventos/' + ev.legacyFolder + '/session/' + sid + '.html?e=' + encodeURIComponent(ev.slug) + did;
     }
     return BASE + 'eventos/evento/sessao.html?e=' + encodeURIComponent(ev.slug) + did;
   }
@@ -179,7 +216,9 @@
       if (bySlug) return bySlug;
     }
     var path = location.pathname.replace(/\\/g, '/');
-    var m = /\/event\/([^\/]+)\//.exec(path); // /event/<slug>/session/...
+    var m = /\/eventos\/([^\/]+)\/session\//.exec(path); // /eventos/<pasta>/session/...
+    if (!m) m = /\/event\/([^\/]+)\//.exec(path); // /event/<slug>/session/...
+    if (!m) m = /\/eventos\/([^\/]+)\.html$/.exec(path);
     if (!m) m = /\/event\/([^\/]+)\.html$/.exec(path);
     if (m) {
       var cand = m[1];

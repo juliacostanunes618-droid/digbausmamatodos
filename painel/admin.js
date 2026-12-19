@@ -224,7 +224,7 @@
     o.id = D.gerarId('ev');
     o.nome = ev.nome + ' (cópia)';
     o.slug = slugUnico(ev.slug + '-2', null);
-    delete o.legacyFolder; delete o.legacySessionId;
+    delete o.legacyFolder; delete o.legacySessionId; delete o.legacySessions;
     o.datas = (o.datas || []).map(function (d) { d.id = D.gerarId('d'); return d; });
     ST.eventos.push(o); evSelId = o.id; commit();
     toast('Evento duplicado! A página do novo evento já está pronta.');
