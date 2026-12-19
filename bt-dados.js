@@ -218,15 +218,7 @@
     var sair = document.querySelectorAll('button[class*=AccountMenu-module]');
     for (var s2 = 0; s2 < sair.length; s2++) sair[s2].style.display = 'none';
 
-    if (false && !document.getElementById('bt-admin-fab') && !/admin\.html$/.test(location.pathname)) {
-      var fab = document.createElement('a');
-      fab.id = 'bt-admin-fab';
-      fab.href = BASE + 'painel/admin.html';
-      fab.title = 'Painel administrativo';
-      fab.innerHTML = '\u2699\uFE0F <span>Painel</span>';
-      fab.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:9999;background:rgba(20,18,43,.92);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25);display:inline-flex;gap:6px;align-items:center;backdrop-filter:blur(6px)';
-      document.body.appendChild(fab);
-    }
+    // botao flutuante do painel removido
   }
 
   /* =====================================================================
