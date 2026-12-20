@@ -13,7 +13,7 @@
   var BASE = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
 
   /* ---------------- modo nuvem (API + Supabase + Mercado Pago no servidor) ---------------- */
-  var CLOUD = { ativo: false, supabase: false, mp: { publicKey: '', configurado: false, ambiente: '' } };
+  var CLOUD = { ativo: false, banco: false, mp: { publicKey: '', configurado: false, ambiente: '' } };
   function urlApi(caminho) { return BASE + 'api/' + caminho; }
   function fetchTimeout(url, opts, ms) {
     opts = opts || {};
@@ -58,7 +58,7 @@
       var c = r.ok && r.body && r.body.nuvem ? r.body : null;
       if (!c) return false;
       CLOUD.ativo = true;
-      CLOUD.supabase = !!c.supabase;
+      CLOUD.banco = !!(c.banco || c.supabase);
       CLOUD.mp = c.mercadopago || { publicKey: '', configurado: false, ambiente: '' };
       if (!slug) return true;
       return apiJson('evento?slug=' + encodeURIComponent(slug), {}, 5000).then(function (r2) {
@@ -940,7 +940,7 @@
 
     /* ---- Nuvem: Mercado Pago processado pelo servidor (token nunca vai pro navegador) ---- */
     function cloudAtivoParaEvento() {
-      return !!(CLOUD.ativo && CLOUD.supabase && CLOUD.mp && CLOUD.mp.configurado && (ev.gateway || 'mercadopago') === 'mercadopago');
+      return !!(CLOUD.ativo && CLOUD.banco && CLOUD.mp && CLOUD.mp.configurado && (ev.gateway || 'mercadopago') === 'mercadopago');
     }
     function dadosComprador() {
       return {

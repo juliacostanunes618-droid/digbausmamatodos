@@ -8,6 +8,7 @@ module.exports = async function (req, res) {
   const tk = process.env.MP_ACCESS_TOKEN || '';
   res.json({
     nuvem: !!(c.supabase && c.admin),
+    banco: c.supabase,
     supabase: c.supabase,
     admin: c.admin,
     mercadopago: {

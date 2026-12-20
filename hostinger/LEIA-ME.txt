@@ -1,0 +1,29 @@
+BuyTicket - backend PHP + MySQL na Hostinger
+============================================
+
+O que vai para o public_html:
+- Todo o site (index.html, checkout.html, eventos/, paginas/, painel/, _next/, imagens/, bt-dados.js, etc.)
+- A pasta api/ com os arquivos PHP (config.php, evento.php, checkout.php, status.php, webhook.php, admin.php, _lib.php)
+- O arquivo .htaccess da raiz (faz /api/checkout funcionar como /api/checkout.php)
+- A pasta api/.htaccess (bloqueia acesso ao _lib.php e ao segredos.php)
+
+Passo a passo (uma vez so):
+1. hPanel -> Bancos de dados MySQL: crie um banco e um usuario (anote nome, usuario, senha e host).
+2. hPanel -> phpMyAdmin: selecione o banco, aba SQL, cole o conteudo de banco.sql e execute.
+3. No seu computador: copie api/segredos.exemplo.php para api/segredos.php e preencha:
+   DB_HOST, DB_NAME, DB_USER, DB_PASS, ADMIN_PASSWORD, MP_ACCESS_TOKEN, MP_PUBLIC_KEY (opcional), MP_WEBHOOK_SECRET (opcional).
+4. Envie o site + a pasta api/ (com o segredos.php) para o public_html.
+5. Abra https://SEU-DOMINIO/api/config no navegador. Deve aparecer:
+   {"nuvem":true,"banco":true,"admin":true,"mercadopago":{"configurado":true,...}}
+   Se aparecer "nuvem":false, confira o segredos.php (DB_NAME/DB_USER/DB_PASS/ADMIN_PASSWORD).
+6. Abra https://SEU-DOMINIO/painel/admin.html, entre com a ADMIN_PASSWORD e clique em
+   "Eventos -> Publicar eventos no banco" para gravar os eventos no MySQL.
+7. Mercado Pago -> Webhooks: cadastre https://SEU-DOMINIO/api/webhook (evento "Pagamentos").
+   Se usar MP_WEBHOOK_SECRET, cadastre a mesma chave no painel do Mercado Pago.
+8. Peca a senha do banco/servidor: nunca guarde o segredos.php no GitHub nem no chat.
+
+Importante:
+- Se o segredos.php nao existir ou o banco falhar, o site continua funcionando em modo local
+  (dados no navegador), sem quebrar as paginas.
+- HTTPS/SSL: ative o SSL gratis no hPanel e use sempre https://.
+- Cache: depois de atualizar arquivos, de Ctrl+F5 no navegador.

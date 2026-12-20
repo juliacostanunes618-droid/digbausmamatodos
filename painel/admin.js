@@ -18,7 +18,7 @@
   function adminGet(acao, ms) { return D.api('admin?acao=' + encodeURIComponent(acao), { headers: cabecalhoAdmin() }, ms || 10000); }
   function adminPost(acao, body) { return D.apiPost('admin?acao=' + encodeURIComponent(acao), body, cabecalhoAdmin()); }
   function indicador(txt, cls) { var el = document.getElementById('cloud-ind'); if (el) { el.textContent = txt; el.className = 'badge ' + (cls || 'muted'); } }
-  function modoTexto() { var el = document.getElementById('cloud-mode-txt'); if (el) el.textContent = usaNuvem() ? 'Dados salvos no banco (Supabase)' : 'Dados salvos neste navegador (localStorage)'; }
+  function modoTexto() { var el = document.getElementById('cloud-mode-txt'); if (el) el.textContent = usaNuvem() ? 'Dados salvos no banco de dados' : 'Dados salvos neste navegador (localStorage)'; }
 
   function commit() {
     D.salvarEstado(ST);
@@ -217,12 +217,12 @@
     }).join('');
 
     var aviso = (usaNuvem() && NUVEM.bancoVazio)
-      ? '<div class="card"><div class="card-body"><strong>O banco de dados está vazio.</strong> <span class="hint">Os eventos atuais estão salvos só neste navegador. Clique em <strong>Publicar eventos no banco</strong> para gravá-los no Supabase e deixá-los disponíveis para todos os visitantes.</span></div></div>'
+      ? '<div class="card"><div class="card-body"><strong>O banco de dados está vazio.</strong> <span class="hint">Os eventos atuais estão salvos só neste navegador. Clique em <strong>Publicar eventos no banco</strong> para gravá-los no banco e deixá-los disponíveis para todos os visitantes.</span></div></div>'
       : '';
     $('#content').innerHTML = aviso +
       '<div class="card"><div class="card-head"><div><h3>Eventos</h3><p class="hint">Crie eventos, edite as informações e use <strong>Duplicar</strong> para copiar a página para outro evento — o novo evento já sai com página, datas, ingressos, vendedor e gateway copiados.' +
-      (usaNuvem() ? ' Os eventos ficam salvos no banco de dados (Supabase) e são exibidos para todos os visitantes.' : '') + '</p></div><div class="head-actions">' +
-      (usaNuvem() ? '<button class="btn btn-soft" data-action="ev-sync" title="Envia todos os eventos atuais para o Supabase">Publicar eventos no banco</button>' : '') +
+      (usaNuvem() ? ' Os eventos ficam salvos no banco de dados e são exibidos para todos os visitantes.' : '') + '</p></div><div class="head-actions">' +
+      (usaNuvem() ? '<button class="btn btn-soft" data-action="ev-sync" title="Envia todos os eventos atuais para o banco de dados">Publicar eventos no banco</button>' : '') +
       '<button class="btn btn-primary" data-action="ev-novo">+ Novo evento</button></div></div><div class="card-body"><div class="events-grid">' + cards + '</div></div></div>';
   }
 
@@ -473,11 +473,11 @@
     var avisoServidor = '';
     if (usaNuvem()) {
       var mp = NUVEM.mp || {};
-      avisoServidor = '<div class="card"><div class="card-head"><div><h3>Pagamento no servidor (nuvem)</h3><p class="hint">Em produção o checkout do Mercado Pago é processado pelo servidor da Vercel: o Access Token não fica no navegador.</p></div><span class="badge ' + (mp.configurado ? 'ok' : 'err') + '">' + (mp.configurado ? ('Mercado Pago conectado' + (mp.ambiente ? ' (' + mp.ambiente + ')' : '')) : 'Mercado Pago não configurado') + '</span></div><div class="card-body">' +
+      avisoServidor = '<div class="card"><div class="card-head"><div><h3>Pagamento no servidor (nuvem)</h3><p class="hint">Em produção o checkout do Mercado Pago é processado pelo servidor (Vercel) ou pelo PHP + MySQL (Hostinger): o Access Token não fica no navegador.</p></div><span class="badge ' + (mp.configurado ? 'ok' : 'err') + '">' + (mp.configurado ? ('Mercado Pago conectado' + (mp.ambiente ? ' (' + mp.ambiente + ')' : '')) : 'Mercado Pago não configurado') + '</span></div><div class="card-body">' +
         (mp.configurado
           ? '<p class="hint">Mercado Pago ativo no servidor (MP_ACCESS_TOKEN). Cartão direto no site: <strong>' + (NUVEM.mpPublicKey ? 'sim (MP_PUBLIC_KEY configurada)' : 'não — usa o Checkout do Mercado Pago') + '</strong>. Webhook: <code>' + D.esc((NUVEM.webhook && NUVEM.webhook.url) || '') + '</code>' + (NUVEM.webhook && NUVEM.webhook.segredoConfigurado ? ' (assinatura verificada)' : '') + '.</p>'
-          : '<p class="hint" style="color:#b45309;font-weight:600">Defina MP_ACCESS_TOKEN (e, se quiser cartão direto no site, MP_PUBLIC_KEY) nas variáveis de ambiente da Vercel para ativar o pagamento no servidor. Enquanto não configurar, o checkout usa as credenciais locais abaixo (modo offline).</p>') +
-        '<p class="hint">As credenciais locais abaixo só valem no modo offline (site aberto por arquivo ou cópia estática na Hostinger).</p>' +
+          : '<p class="hint" style="color:#b45309;font-weight:600">Defina MP_ACCESS_TOKEN (e, se quiser cartão direto no site, MP_PUBLIC_KEY) nas variáveis de ambiente da Vercel ou no segredos.php da Hostinger para ativar o pagamento no servidor. Enquanto não configurar, o checkout usa as credenciais locais abaixo (modo offline).</p>') +
+        '<p class="hint">As credenciais locais abaixo só valem no modo offline (site aberto por arquivo ou cópia estática sem PHP/banco no servidor).</p>' +
         '</div></div>';
     }
     $('#content').innerHTML = avisoServidor +
@@ -544,7 +544,7 @@
       });
     });
     $('#cp-limpar').addEventListener('click', function () {
-      if (!confirm('Apagar TODAS as compras registradas?' + (usaNuvem() ? ' Isso também apaga as compras no banco de dados (Supabase).' : ''))) return;
+      if (!confirm('Apagar TODAS as compras registradas?' + (usaNuvem() ? ' Isso também apaga as compras no banco de dados.' : ''))) return;
       if (usaNuvem()) {
         adminPost('limpar-compras', {}).then(function (r) {
           if (r.ok && r.body && r.body.ok) { D.limparCompras(); tabela(); contarCompras(); toast('Compras apagadas no banco.'); }
@@ -718,7 +718,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharModal(); });
   $('#ev-select').addEventListener('change', function () { evSelId = this.value; renderTopo(); render(); });
 
-  /* ============ nuvem (Supabase) ============ */
+  /* ============ nuvem (banco de dados) ============ */
   function carregarDadosNuvem() {
     $('#content').innerHTML = '<div class="empty"><strong>Carregando dados do banco…</strong>Aguarde um instante.</div>';
     Promise.all([adminGet('eventos'), adminGet('compras'), adminGet('config')]).then(function (rs) {
@@ -761,7 +761,7 @@
       if (r.status === 401) {
         NUVEM.senha = '';
         try { sessionStorage.removeItem('bt_admin_pw'); } catch (e) {}
-        renderLogin('Senha incorreta. Confira ADMIN_PASSWORD na Vercel.');
+        renderLogin('Senha incorreta. Confira a senha de administrador (ADMIN_PASSWORD) no servidor.');
         return;
       }
       if (!r.ok) { renderLogin((r.body && r.body.erro) || ('Erro ' + r.status + ' ao conectar no banco.')); return; }
@@ -778,7 +778,7 @@
     $('#btn-ver-site').style.display = 'none';
     $$('.nav-item').forEach(function (n) { n.classList.remove('active'); });
     $('#content').innerHTML =
-      '<div class="card" style="max-width:480px;margin:48px auto"><div class="card-head"><div><h3>Entrar no painel</h3><p class="hint">Banco de dados conectado (Supabase). Digite a senha de administrador configurada em <strong>ADMIN_PASSWORD</strong> na Vercel.</p></div></div><div class="card-body">' +
+      '<div class="card" style="max-width:480px;margin:48px auto"><div class="card-head"><div><h3>Entrar no painel</h3><p class="hint">Banco de dados conectado. Digite a senha de administrador configurada em <strong>ADMIN_PASSWORD</strong> no servidor.</p></div></div><div class="card-body">' +
         '<div class="field"><label for="adm-pw">Senha do painel</label><input class="input" id="adm-pw" type="password" autocomplete="current-password" placeholder="••••••••"></div>' +
         (erro ? '<p class="hint" style="color:#dc2626;font-weight:600">' + D.esc(erro) + '</p>' : '') +
         '<div class="form-actions"><button class="btn btn-primary" id="adm-entrar">Entrar</button></div>' +

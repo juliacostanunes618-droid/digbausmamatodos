@@ -1,0 +1,17 @@
+# BuyTicket - Hostinger (LiteSpeed/Apache)
+# Mantem o mesmo endereco de API usado no site: /api/config, /api/evento, /api/checkout...
+# (sem extensao .php), apontando para os arquivos PHP desta pasta.
+
+Options -Indexes
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # /api/checkout -> /api/checkout.php (mantem query string: ?slug=..., ?id=..., ?acao=...)
+  RewriteRule ^api/(config|evento|checkout|status|webhook|admin)/?$ api/$1.php [L,QSA]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>

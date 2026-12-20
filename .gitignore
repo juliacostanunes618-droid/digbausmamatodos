@@ -5,3 +5,7 @@
 *.env
 .vercel
 node_modules
+
+# segredos do backend PHP (Hostinger) e banco local de testes
+hostinger/api/segredos.php
+*.sqlite
