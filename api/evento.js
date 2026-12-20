@@ -1,18 +1,16 @@
 const L = require('../lib/core');
 
+/* Evento público (lido do Supabase pelo slug) */
 module.exports = async function (req, res) {
   if (!L.metodo(req, res, ['GET'])) return;
-  if (!L.limitar(req, res, 120)) return;
+  L.noStore(res);
+  if (!L.limitar(req, res, 180, 'evento')) return;
   try {
-    const ev = await L.eventoPorSlug(String(req.query.slug || ''));
+    const slug = String(req.query.slug || '').trim().toLowerCase();
+    if (!slug || !/^[a-z0-9-]+$/.test(slug)) return res.status(400).json({ erro: 'Slug inválido.' });
+    const ev = await L.eventoPorSlug(slug);
     if (!ev) return res.status(404).json({ erro: 'Evento não encontrado.' });
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    res.json({
-      id: ev.id, slug: ev.slug, nome: ev.nome, cidade: ev.cidade, local: ev.local,
-      imagem: ev.imagem, poster: ev.poster, ticketeira: ev.ticketeira, tags: ev.tags,
-      descricaoHtml: ev.descricaoHtml, datas: ev.datas, tipos: ev.tipos, categorias: ev.categorias,
-      vendedor: { nome: (ev.vendedor || {}).nome, membroDesde: (ev.vendedor || {}).membroDesde, taxaPct: (ev.vendedor || {}).taxaPct, valorAnuncio: (ev.vendedor || {}).valorAnuncio }
-    });
+    res.json(L.eventoPublico(ev));
   } catch (e) {
     console.error(e);
     res.status(500).json({ erro: 'Erro interno.' });

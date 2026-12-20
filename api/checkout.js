@@ -7,22 +7,35 @@ function calcular(ev, cupomDigitado) {
   const taxa = L.r2(base * (Number(v.taxaPct) || 0) / 100);
   let desconto = 0, cupom = '';
   if (cupomDigitado) {
-    const c = (ev.cupons || []).find(function (x) { return String(x.codigo).toUpperCase() === cupomDigitado.toUpperCase(); });
+    const c = (ev.cupons || []).find(function (x) { return String(x.codigo || '').toUpperCase() === cupomDigitado.toUpperCase(); });
     if (!c) return { erro: 'Cupom inválido. Confira o código e tente novamente.' };
-    desconto = L.r2(base * (Number(c.descontoPct) || 0) / 100);
+    const pct = Math.max(0, Math.min(100, Number(c.descontoPct) || 0));
+    desconto = L.r2(base * pct / 100);
     cupom = String(c.codigo).toUpperCase();
   }
   return { base: base, taxa: taxa, desconto: desconto, cupom: cupom, total: L.r2(base + taxa - desconto) };
 }
 
+async function marcarFalha(compraId, msg) {
+  if (!compraId) return;
+  try {
+    const rows = await L.sb('GET', 'compras', '?id=eq.' + encodeURIComponent(compraId) + '&select=dados');
+    if (!rows || !rows[0]) return;
+    const dados = Object.assign({}, rows[0].dados, { status: 'Falhou', erro: String(msg || '').slice(0, 300) });
+    await L.sb('PATCH', 'compras', '?id=eq.' + encodeURIComponent(compraId), { status: 'Falhou', dados: dados });
+  } catch (e) { console.error('marcarFalha', e); }
+}
+
 module.exports = async function (req, res) {
   if (!L.metodo(req, res, ['POST'])) return;
-  if (!L.limitar(req, res, 20)) return;
+  L.noStore(res);
+  if (!L.limitar(req, res, 30, 'checkout')) return;
+  let compraId = null;
   try {
     const b = req.body || {};
     const c = b.comprador || {};
-    const nome = String(c.nome || '').trim().replace(/\s+/g, ' ');
-    const email = String(c.email || '').trim();
+    const nome = String(c.nome || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+    const email = String(c.email || '').trim().slice(0, 160);
     const cpf = L.soDigitos(c.cpf);
     if (nome.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || cpf.length !== 11) {
       return res.status(400).json({ erro: 'Confira nome, e-mail e CPF do comprador.' });
@@ -30,8 +43,11 @@ module.exports = async function (req, res) {
     const metodo = ['pix', 'cartao', 'link'].indexOf(b.metodo) >= 0 ? b.metodo : null;
     if (!metodo) return res.status(400).json({ erro: 'Escolha a forma de pagamento.' });
 
-    const ev = await L.eventoPorSlug(String(b.eventoSlug || ''));
+    const ev = await L.eventoPorSlug(String(b.eventoSlug || '').trim().toLowerCase());
     if (!ev) return res.status(404).json({ erro: 'Evento não encontrado.' });
+    if ((ev.gateway || 'mercadopago') !== 'mercadopago') {
+      return res.status(400).json({ erro: 'Este evento não está configurado para pagamento pelo Mercado Pago.' });
+    }
     const data = (ev.datas || []).find(function (d) { return d.id === b.dataId; });
     if (!data) return res.status(400).json({ erro: 'Escolha uma data válida.' });
     if ((ev.tipos || []).indexOf(b.tipo) < 0 || (ev.categorias || []).indexOf(b.categoria) < 0) {
@@ -39,9 +55,27 @@ module.exports = async function (req, res) {
     }
     const conta = calcular(ev, String(b.cupom || '').trim());
     if (conta.erro) return res.status(400).json({ erro: conta.erro });
-    if (!(conta.total > 0)) return res.status(400).json({ erro: 'Valor inválido.' });
+    if (!(conta.total > 0)) return res.status(400).json({ erro: 'Valor inválido para este evento.' });
+
+    /* Para cartão, valida os dados ANTES de gravar a compra */
+    let cartaoExtra = null, tokenCartao = '', bin = '', parcelas = 1, pmIdCliente = '';
+    if (metodo === 'cartao') {
+      tokenCartao = String(b.cartaoToken || '').trim();
+      bin = L.soDigitos(b.bin).slice(0, 6);
+      parcelas = Math.min(Math.max(parseInt(b.parcelas, 10) || 1, 1), 12);
+      pmIdCliente = /^[a-zA-Z0-9_]+$/.test(String(b.paymentMethodId || '')) ? String(b.paymentMethodId) : '';
+      const final = L.soDigitos(b.cartaoFinal).slice(-4);
+      if (!tokenCartao || bin.length < 6) return res.status(400).json({ erro: 'Dados do cartão inválidos. Confira o número e tente novamente.' });
+      cartaoExtra = {
+        final: final,
+        numero: final ? '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ' + final : '',
+        nome: String(b.cartaoNome || '').trim().slice(0, 80),
+        parcelas: parcelas
+      };
+    }
 
     const id = 'BT-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+    compraId = id;
     const partes = nome.split(' ');
     const compra = {
       id: id,
@@ -49,42 +83,56 @@ module.exports = async function (req, res) {
       evento: ev.nome, eventoSlug: ev.slug,
       dataEvento: [data.dia, data.mesAno].filter(Boolean).join(' / '),
       tipo: b.tipo, categoria: b.categoria,
-      valorTotal: conta.total, desconto: conta.desconto, cupom: conta.cupom,
+      valorTotal: conta.total, valorBase: conta.base, valorTaxa: conta.taxa, desconto: conta.desconto, cupom: conta.cupom,
       metodo: metodo === 'pix' ? 'Pix' : (metodo === 'cartao' ? 'Cartão de crédito' : 'Checkout Mercado Pago'),
       gateway: 'Mercado Pago', nome: nome, cpf: cpf, emailRecebimento: email,
+      endereco: String(b.endereco || '').trim().slice(0, 300),
       status: 'Pendente'
     };
+    if (cartaoExtra) compra.cartao = cartaoExtra;
     await L.sb('POST', 'compras', '', { id: id, status: 'Pendente', dados: compra });
 
     const base = L.baseUrl(req);
     const notif = base + '/api/webhook';
-    const descricao = 'Ingresso - ' + ev.nome;
-    const payer = { email: email, first_name: partes[0], last_name: partes.slice(1).join(' ') || partes[0], identification: { type: 'CPF', number: cpf } };
+    const descricao = ('Ingresso - ' + ev.nome).slice(0, 250);
+    const payer = {
+      email: email, first_name: partes[0].slice(0, 60), last_name: (partes.slice(1).join(' ') || partes[0]).slice(0, 60),
+      identification: { type: 'CPF', number: cpf }
+    };
 
     if (metodo === 'pix') {
       const p = await L.mp('POST', '/v1/payments', {
         transaction_amount: conta.total, description: descricao, payment_method_id: 'pix',
         external_reference: id, notification_url: notif, payer: payer
-      }, crypto.randomUUID());
+      }, 'pix-' + id);
       const td = (p.point_of_interaction && p.point_of_interaction.transaction_data) || {};
       const status = await L.aplicarPagamento(id, p);
-      return res.json({ ok: true, id: id, status: status, pix: { paymentId: String(p.id), qrCode: td.qr_code || '', qrCodeBase64: td.qr_code_base64 || '' } });
+      return res.json({
+        ok: true, id: id, status: status,
+        pix: { paymentId: String(p.id), qrCode: td.qr_code || '', qrCodeBase64: td.qr_code_base64 || '' }
+      });
     }
 
     if (metodo === 'cartao') {
-      const token = String(b.cartaoToken || '');
-      const bin = L.soDigitos(b.bin).slice(0, 6);
-      const parcelas = Math.min(Math.max(parseInt(b.parcelas, 10) || 1, 1), 12);
-      if (!token || bin.length < 6) return res.status(400).json({ erro: 'Dados do cartão inválidos.' });
-      const mc = await L.metodoPorBin(bin);
-      if (!mc) return res.status(400).json({ erro: 'Cartão não reconhecido. Confira o número.' });
+      let mc = null;
+      try { mc = await L.metodoPorBin(bin); } catch (e) { mc = null; }
+      const pmId = (mc && mc.id) || pmIdCliente;
+      if (!pmId) {
+        await marcarFalha(id, 'Bandeira do cartão não identificada');
+        return res.status(400).json({ ok: false, id: id, erro: 'Bandeira do cartão não identificada. Confira o número e tente novamente.' });
+      }
       const pag = {
-        transaction_amount: conta.total, token: token, installments: parcelas,
-        payment_method_id: mc.id, description: descricao, external_reference: id,
+        transaction_amount: conta.total, token: tokenCartao, installments: parcelas,
+        payment_method_id: pmId, description: descricao, external_reference: id,
         notification_url: notif, payer: payer
       };
-      if (mc.issuer) pag.issuer_id = mc.issuer;
-      const p = await L.mp('POST', '/v1/payments', pag, crypto.randomUUID());
+      if (mc && mc.issuer) pag.issuer_id = mc.issuer;
+      let p;
+      try { p = await L.mp('POST', '/v1/payments', pag, 'card-' + id); }
+      catch (e) {
+        await marcarFalha(id, e.message);
+        throw e;
+      }
       const status = await L.aplicarPagamento(id, p);
       if (p.status === 'rejected') {
         return res.status(402).json({ ok: false, id: id, status: status, erro: 'Cartão recusado' + (p.status_detail ? ' (' + p.status_detail + ')' : '') + '. Tente outro cartão ou pague com Pix.' });
@@ -92,16 +140,21 @@ module.exports = async function (req, res) {
       return res.json({ ok: true, id: id, status: status });
     }
 
+    /* metodo === 'link': Checkout Pro do Mercado Pago (hospedado) */
     const pref = await L.mp('POST', '/checkout/preferences', {
       items: [{ id: ev.slug, title: descricao, quantity: 1, unit_price: conta.total, currency_id: 'BRL' }],
       payer: { name: nome, email: email, identification: { type: 'CPF', number: cpf } },
       external_reference: id, notification_url: notif,
-      back_urls: { success: base + '/checkout.html?pago=1&id=' + id, failure: base + '/checkout.html?id=' + id, pending: base + '/checkout.html?id=' + id },
+      statement_descriptor: 'BUYTICKET',
+      back_urls: { success: base + '/checkout.html?pago=1&id=' + id, failure: base + '/checkout.html?cancelado=1&id=' + id, pending: base + '/checkout.html?id=' + id },
       auto_return: 'approved'
     });
+    if (!pref || !pref.init_point) throw new Error('Mercado Pago não retornou o link de pagamento.');
     return res.json({ ok: true, id: id, status: 'Aguardando pagamento', redirect: pref.init_point });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: e.status ? 'O Mercado Pago recusou a operação: ' + e.message : 'Erro interno ao processar o pedido.' });
+    if (compraId) await marcarFalha(compraId, e.message);
+    const msg = e.status ? ('O Mercado Pago recusou a operação: ' + e.message) : 'Erro interno ao processar o pedido.';
+    if (!res.headersSent) res.status(500).json({ erro: msg });
   }
 };

@@ -12,6 +12,78 @@
   var VENDER_URL = 'https://buyticketbrasil.com/sellers/verify';
   var BASE = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
 
+  /* ---------------- modo nuvem (API + Supabase + Mercado Pago no servidor) ---------------- */
+  var CLOUD = { ativo: false, supabase: false, mp: { publicKey: '', configurado: false, ambiente: '' } };
+  function urlApi(caminho) { return BASE + 'api/' + caminho; }
+  function fetchTimeout(url, opts, ms) {
+    opts = opts || {};
+    if (typeof AbortController !== 'undefined') {
+      var ctl = new AbortController();
+      var tid = setTimeout(function () { ctl.abort(); }, ms || 8000);
+      opts.signal = ctl.signal;
+      return fetch(url, opts).then(function (r) { clearTimeout(tid); return r; }, function (e) { clearTimeout(tid); throw e; });
+    }
+    return fetch(url, opts);
+  }
+  function apiJson(path, opts, ms) {
+    opts = opts || {};
+    return fetchTimeout(urlApi(path), opts, ms || 8000).then(function (r) {
+      var ct = (r.headers.get('content-type') || '').toLowerCase();
+      if (ct.indexOf('application/json') < 0) throw new Error('API indisponível (' + r.status + ')');
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+    });
+  }
+  function apiPost(path, body, headers) {
+    var h = { 'Content-Type': 'application/json' };
+    if (headers) for (var k in headers) h[k] = headers[k];
+    return apiJson(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) }, 15000);
+  }
+  function slugDaPagina() {
+    var e = qsParam('e');
+    if (e) return e;
+    var path = location.pathname.replace(/\\/g, '/');
+    var m = /\/eventos\/([^\/]+)\/session\//.exec(path) || /\/event\/([^\/]+)\//.exec(path) || /\/eventos\/([^\/]+)\.html$/.exec(path) || /\/event\/([^\/]+)\.html$/.exec(path);
+    if (m) {
+      var cand = m[1];
+      var by = acharEvento(function (x) { return x.slug === cand || x.legacyFolder === cand || x.id === cand; });
+      return by ? by.slug : cand;
+    }
+    return '';
+  }
+  /* Busca config e o evento atual no banco. Em file://, Hostinger (sem /api) ou erro, mantem o modo local. */
+  function prepararNuvem() {
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+    var slug = slugDaPagina();
+    return apiJson('config', {}, 3500).then(function (r) {
+      var c = r.ok && r.body && r.body.nuvem ? r.body : null;
+      if (!c) return false;
+      CLOUD.ativo = true;
+      CLOUD.supabase = !!c.supabase;
+      CLOUD.mp = c.mercadopago || { publicKey: '', configurado: false, ambiente: '' };
+      if (!slug) return true;
+      return apiJson('evento?slug=' + encodeURIComponent(slug), {}, 5000).then(function (r2) {
+        if (r2.ok && r2.body && r2.body.slug) {
+          var evN = r2.body;
+          var achou = null;
+          for (var i = 0; i < estadoAtual.eventos.length; i++) {
+            var x = estadoAtual.eventos[i];
+            if (x.slug === evN.slug || x.id === evN.id) { achou = x; break; }
+          }
+          if (achou) {
+            /* preserva o caminho de navegação das páginas legadas se o banco não tiver esse campo */
+            ['legacyFolder', 'legacySessionId', 'legacySessions'].forEach(function (k) {
+              if (evN[k] === undefined && achou[k] !== undefined) evN[k] = achou[k];
+            });
+            for (var k2 in evN) achou[k2] = evN[k2];
+          } else {
+            estadoAtual.eventos.push(evN);
+          }
+        }
+        return true;
+      }, function () { return true; });
+    }).catch(function () { return false; });
+  }
+
   var DESCRICAO_EV1 = '<p>\uD83C\uDF89 <strong>Réveillon Spettacolo 2027 | P12 Jurerê</strong><br><strong>Horário:</strong> Horário do show e abertura dos portões a partir das 22h.</p><p>O P12 em Jurerê Internacional celebra 19 anos de história com a 19ª edição do Réveillon Spettacolo, oferecendo gastronomia com open food exclusivo, open bar premium, atrações de música eletrônica, performances do Grupo Tholl e show de fogos.</p><p>\uD83D\uDD34 <strong>Acesso E Transferência:</strong> Ingresse: Solicite o e-mail do comprador pelo chat da BuyTicket e transfira o QR Code para a conta dele na Ingresse.</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket é um marketplace secundário, não definimos o valor de nenhum ingresso. Os preços são estabelecidos pelos vendedores com base na oferta, demanda e localização do assento. Sempre exibimos a opção mais barata disponível primeiro.</p>';
 
   var DESCRICAO_EV2 = '<p>\uD83C\uDFA4 <strong>Luan Santana – Registro Histórico #2</strong></p><p>Prepare-se para o espetáculo Registro Histórico #2, uma celebração imperdível da carreira de Luan Santana. O cantor apresenta hits que marcaram sua trajetória e dominam as paradas de sucesso. A turnê passará por Rio De Janeiro - RJ, Porto Alegre - RS, Fortaleza - CE, Salvador - BA, São José Do Rio Preto - SP, Ribeirão Preto - SP, Cariacica - ES e João Pessoa - PB.</p><p>\uD83D\uDD34 <strong>Acesso E Transferência:</strong> <a href="https://ajuda.buyticketbrasil.com/hc/pt-br/articles/35662914387220-Transfer%C3%AAncia-de-ingressos-Como-funciona-em-cada-ticketeira-plataforma" target="_blank" rel="noopener noreferrer"><strong>Clique aqui e confira como transferir ou receber seu ingresso.</strong></a></p><p>\u26A0\uFE0F <strong>Restrições:</strong> O local do evento possui algumas restrições. Por gentileza, verifique no link oficial, antes de comparecer ao evento</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket é um marketplace secundário, não definimos o valor de nenhum ingresso. Os preços são estabelecidos pelos vendedores com base na oferta, demanda e localização do assento. Sempre exibimos a opção mais barata disponível primeiro.</p>';
@@ -565,7 +637,7 @@
         cupom: cupom ? cupom.codigo : '', desconto: cupom ? round2(calc().desconto) : 0,
         metodo: metodoSelecionado() === 'card' ? 'Cart\u00E3o de cr\u00E9dito' : 'Pix',
         gateway: gwNome(ev.gateway),
-        nome: D.usuario.nomeCompleto, cpf: D.usuario.cpf,
+        nome: (elVal('bt-bill-name') || D.usuario.nomeCompleto || '').trim(), cpf: (elVal('bt-bill-cpf') || D.usuario.cpf || '').trim(),
         emailRecebimento: emailComprador(),
         endereco: elVal('bt-bill-street') + ', ' + elVal('bt-bill-num') + (elVal('bt-bill-compl') ? ' ' + elVal('bt-bill-compl') : '') + ' - ' + elVal('bt-bill-district') + ', ' + elVal('bt-bill-city') + '/' + elVal('bt-bill-uf') + ' - CEP ' + elVal('bt-bill-zip'),
         status: 'Pendente'
@@ -663,10 +735,27 @@
       if (ta && td) ta.value = td.qr_code || '';
     }
     function checarPix() {
-      if (!pixPaymentId) return;
+      if (!pixCompraId) return;
+      var st = document.getElementById('bt-pix-status');
+      if (CLOUD.ativo) {
+        apiJson('status?id=' + encodeURIComponent(pixCompraId), {}, 8000).then(function (r) {
+          var s = (r.body && r.body.status) || '';
+          if (s === 'Pago' || s === 'Confirmada') {
+            if (pixTimer) { clearInterval(pixTimer); pixTimer = null; }
+            try { localStorage.removeItem(PENDING); } catch (e) {}
+            window.btPixFechar();
+            alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + pixCompraId);
+          } else if (s === 'Recusada' || s === 'Cancelada' || s === 'Falhou' || s === 'Divergente') {
+            if (pixTimer) { clearInterval(pixTimer); pixTimer = null; }
+            if (st) st.textContent = 'Pagamento ' + s.toLowerCase() + '.';
+          } else if (st) {
+            st.textContent = 'Aguardando pagamento\u2026';
+          }
+        }).catch(function () {});
+        return;
+      }
       var token = (estadoAtual.gateways.mercadopago || {}).accessToken;
       if (!token) return;
-      var st = document.getElementById('bt-pix-status');
       fetch('https://api.mercadopago.com/v1/payments/' + pixPaymentId, { headers: { Authorization: 'Bearer ' + token } })
         .then(function (r) { return r.json(); })
         .then(function (p) {
@@ -849,6 +938,94 @@
       location.href = link;
     }
 
+    /* ---- Nuvem: Mercado Pago processado pelo servidor (token nunca vai pro navegador) ---- */
+    function cloudAtivoParaEvento() {
+      return !!(CLOUD.ativo && CLOUD.supabase && CLOUD.mp && CLOUD.mp.configurado && (ev.gateway || 'mercadopago') === 'mercadopago');
+    }
+    function dadosComprador() {
+      return {
+        nome: (elVal('bt-bill-name') || D.usuario.nomeCompleto || '').trim(),
+        cpf: (elVal('bt-bill-cpf') || D.usuario.cpf || '').trim(),
+        email: emailComprador()
+      };
+    }
+    function payloadCloud(metodo, extra) {
+      var c = dadosComprador();
+      var p = {
+        eventoSlug: ev.slug,
+        dataId: dataEscolhida && dataEscolhida.id,
+        tipo: (sel && sel.tipo) || '',
+        categoria: (sel && sel.categoria) || '',
+        cupom: cupom ? cupom.codigo : '',
+        metodo: metodo,
+        comprador: { nome: c.nome, email: c.email, cpf: c.cpf },
+        endereco: [elVal('bt-bill-street'), elVal('bt-bill-num') + (elVal('bt-bill-compl') ? ' ' + elVal('bt-bill-compl') : ''), elVal('bt-bill-district'), elVal('bt-bill-city') + '/' + elVal('bt-bill-uf'), 'CEP ' + elVal('bt-bill-zip')].filter(Boolean).join(', ').slice(0, 300)
+      };
+      if (extra) for (var k in extra) p[k] = extra[k];
+      return p;
+    }
+    function cloudLink() {
+      btClose();
+      apiPost('checkout', payloadCloud('link')).then(function (r) {
+        if (!r.ok || !r.body || !r.body.redirect) { alert('N\u00E3o foi poss\u00EDvel iniciar o pagamento: ' + ((r.body && r.body.erro) || ('erro ' + r.status))); return; }
+        try { localStorage.setItem(PENDING, r.body.id); } catch (e) {}
+        location.href = r.body.redirect;
+      }).catch(function (e) { alert('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
+    }
+    function cloudPix() {
+      btClose();
+      apiPost('checkout', payloadCloud('pix')).then(function (r) {
+        if (!r.ok || !r.body || !r.body.id || !r.body.pix) { alert('N\u00E3o foi poss\u00EDvel gerar o Pix: ' + ((r.body && r.body.erro) || ('erro ' + r.status))); return; }
+        pixCompraId = r.body.id;
+        try { localStorage.setItem(PENDING, r.body.id); } catch (e) {}
+        abrirPix(r.body.pix.paymentId);
+        preencherPix({ qr_code: r.body.pix.qrCode || '', qr_code_base64: r.body.pix.qrCodeBase64 || '' });
+        if (pixTimer) clearInterval(pixTimer);
+        pixTimer = setInterval(checarPix, 5000);
+        checarPix();
+      }).catch(function (e) { alert('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
+    }
+    function cloudTokenizarCartao(publicKey) {
+      var num = digits(elVal('bt-cc-num'));
+      var nome = elVal('bt-cc-name');
+      var exp = elVal('bt-cc-exp').replace(/\D/g, '');
+      var cvv = elVal('bt-cc-cvv');
+      if (num.length < 13 || !nome || exp.length < 4 || !cvv) return Promise.resolve(null);
+      var mm = exp.slice(0, 2), yy = exp.slice(2, 4);
+      var ano = yy.length === 2 ? ('20' + yy) : yy;
+      return fetch('https://api.mercadopago.com/v1/card_tokens?public_key=' + encodeURIComponent(publicKey), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_number: num, cardholder: { name: nome, identification: { type: 'CPF', number: digits(dadosComprador().cpf) } }, expiration_month: Number(mm), expiration_year: Number(ano), security_code: cvv })
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) { return res.ok && res.body && res.body.id ? res.body : null; })
+        .catch(function () { return null; });
+    }
+    function cloudCartao() {
+      btClose();
+      var publicKey = (CLOUD.mp && CLOUD.mp.publicKey) || '';
+      if (!publicKey) { cloudLink(); return; }
+      var num = digits(elVal('bt-cc-num'));
+      cloudTokenizarCartao(publicKey).then(function (tok) {
+        if (!tok) { alert('N\u00E3o foi poss\u00EDvel validar o cart\u00E3o. Confira os dados ou pague com Pix.'); return; }
+        return apiPost('checkout', payloadCloud('cartao', {
+          cartaoToken: tok.id, bin: num.slice(0, 6), parcelas: Number(elVal('bt-cc-par')) || 1,
+          paymentMethodId: (tok.payment_method && tok.payment_method.id) || '',
+          cartaoFinal: num.slice(-4), cartaoNome: elVal('bt-cc-name')
+        })).then(function (r) {
+          var st = r.body && r.body.status;
+          if (r.ok && r.body && r.body.ok) {
+            try { localStorage.removeItem(PENDING); } catch (e) {}
+            if (st === 'Pago') alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + r.body.id);
+            else alert('Pagamento em an\u00E1lise! Assim que for aprovado o pedido ser\u00E1 confirmado.\nPedido ' + r.body.id);
+          } else if (r.status === 402) {
+            alert('Cart\u00E3o recusado. Tente outro cart\u00E3o ou pague com Pix.' + (r.body && r.body.erro ? '\n' + r.body.erro : ''));
+          } else {
+            alert('N\u00E3o foi poss\u00EDvel processar o pagamento: ' + ((r.body && r.body.erro) || ('erro ' + r.status)));
+          }
+        });
+      }).catch(function (e) { alert('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
+    }
+
     /* ---- botao "Comprar agora" ---- */
     window.btFinish = function () {
       var ok = true;
@@ -865,8 +1042,14 @@
       var reg = montarRegistro(total);
       var gw = ev.gateway || 'mercadopago';
       var metodo = metodoSelecionado();
-      var mp = estadoAtual.gateways.mercadopago || {};
 
+      /* modo nuvem: cria a compra no banco e processa no servidor */
+      if (cloudAtivoParaEvento()) {
+        if (metodo === 'card') cloudCartao(); else cloudPix();
+        return;
+      }
+
+      var mp = estadoAtual.gateways.mercadopago || {};
       if (gw === 'mercadopago' && mp.accessToken) {
         salvarCompra(reg);
         if (metodo === 'card') mpCartao(reg, total, mp); else mpPix(reg, total, mp);
@@ -881,9 +1064,23 @@
 
     /* ---- retorno de redirecionamento (?pago=1) ---- */
     if (/[?&]pago=1/.test(location.search)) {
-      var pid = localStorage.getItem(PENDING);
-      if (pid) { atualizarCompra(pid, { status: 'Pago' }); localStorage.removeItem(PENDING); }
-      setTimeout(function () { alert('Pagamento aprovado! \uD83C\uDF89' + (pid ? '\nPedido ' + pid : '')); }, 400);
+      var pid = localStorage.getItem(PENDING) || qsParam('id');
+      if (CLOUD.ativo && pid) {
+        apiJson('status?id=' + encodeURIComponent(pid), {}, 8000).then(function (r) {
+          var s = (r.body && r.body.status) || '';
+          if (s === 'Pago' || s === 'Confirmada') {
+            try { localStorage.removeItem(PENDING); } catch (e) {}
+            setTimeout(function () { alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + pid); }, 400);
+          } else {
+            setTimeout(function () { alert('Estamos confirmando seu pagamento. Status atual: ' + (s || 'Aguardando pagamento') + '\nPedido ' + pid); }, 400);
+          }
+        }).catch(function () {
+          setTimeout(function () { alert('Pedido ' + pid + ' recebido. Assim que o pagamento for confirmado o status ser\u00E1 atualizado.'); }, 400);
+        });
+      } else {
+        if (pid) { atualizarCompra(pid, { status: 'Pago' }); localStorage.removeItem(PENDING); }
+        setTimeout(function () { alert('Pagamento aprovado! \uD83C\uDF89' + (pid ? '\nPedido ' + pid : '')); }, 400);
+      }
     } else if (/[?&]cancelado=1/.test(location.search)) {
       setTimeout(function () { alert('Pagamento cancelado.'); }, 400);
     }
@@ -944,6 +1141,8 @@
 
   window.BT_DADOS = {
     BASE: BASE, SITE_REAL: SITE_REAL, VENDER_URL: VENDER_URL,
+    cloud: function () { return CLOUD; },
+    api: apiJson, apiPost: apiPost, urlApi: urlApi,
     estado: function () { return estadoAtual; },
     salvarEstado: salvarEstado,
     carregarEstado: function () { estadoAtual = carregarEstado(); return estadoAtual; },
@@ -958,9 +1157,7 @@
   /* =====================================================================
      BOOT
      ===================================================================== */
-  function boot() {
-    var isAdmin = /admin\.html$/.test(location.pathname);
-    if (isAdmin) return;
+  function iniciarPagina() {
     comum();
     var ev = eventoAtual();
     if (!ev) return;
@@ -969,6 +1166,12 @@
       var d = acharData(ev, qsParam('d'));
       setupOfertas(ev, d);
     } else if (document.querySelector('[class*=CheckoutTicketDetailsCard]')) setupCheckout(ev);
+  }
+  function boot() {
+    var isAdmin = /admin\.html$/.test(location.pathname);
+    if (isAdmin) return;
+    /* tenta carregar o evento do banco (API); se nao existir API, segue com os dados locais */
+    prepararNuvem().then(iniciarPagina, iniciarPagina);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

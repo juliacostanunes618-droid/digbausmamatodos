@@ -8,11 +8,61 @@
   var view = 'visao';
   var evSelId = ST.eventos[0] ? ST.eventos[0].id : null;
   var filtro = { busca: '', ev: '', status: '' };
+  var NUVEM = { disponivel: false, ativo: false, logado: false, senha: '', bancoVazio: false, mp: { configurado: false, ambiente: '' }, mpPublicKey: false, webhook: null };
 
   var TITULOS = { visao: 'Visão geral', eventos: 'Eventos', datas: 'Datas do evento', ingressos: 'Tipos e categorias', checkout: 'Checkout e vendedor', pagamentos: 'Pagamentos', compras: 'Compras', config: 'Usuário e configurações' };
   var EV_SCOPED = ['datas', 'ingressos', 'checkout', 'pagamentos'];
 
-  function commit() { D.salvarEstado(ST); }
+  function usaNuvem() { return NUVEM.ativo && NUVEM.logado; }
+  function cabecalhoAdmin() { return { 'X-Admin-Password': NUVEM.senha || '' }; }
+  function adminGet(acao, ms) { return D.api('admin?acao=' + encodeURIComponent(acao), { headers: cabecalhoAdmin() }, ms || 10000); }
+  function adminPost(acao, body) { return D.apiPost('admin?acao=' + encodeURIComponent(acao), body, cabecalhoAdmin()); }
+  function indicador(txt, cls) { var el = document.getElementById('cloud-ind'); if (el) { el.textContent = txt; el.className = 'badge ' + (cls || 'muted'); } }
+  function modoTexto() { var el = document.getElementById('cloud-mode-txt'); if (el) el.textContent = usaNuvem() ? 'Dados salvos no banco (Supabase)' : 'Dados salvos neste navegador (localStorage)'; }
+
+  function commit() {
+    D.salvarEstado(ST);
+    if (usaNuvem()) salvarEventoNuvem(evAtual());
+  }
+  function salvarEventoNuvem(ev) {
+    if (!ev || !usaNuvem()) return Promise.resolve(false);
+    var copia = D.clone(ev);
+    indicador('Salvando…', 'warn');
+    return adminPost('salvar-evento', copia).then(function (r) {
+      if (r.ok && r.body && r.body.ok) { indicador('Banco conectado', 'ok'); NUVEM.bancoVazio = false; return true; }
+      indicador('Erro ao salvar', 'err');
+      toast('Não foi possível salvar no banco: ' + ((r.body && r.body.erro) || ('erro ' + r.status)), 'err');
+      return false;
+    }, function (e) {
+      indicador('Sem conexão', 'err');
+      toast('Falha ao salvar no banco: ' + e.message, 'err');
+      return false;
+    });
+  }
+  function recarregarCompras() {
+    if (!usaNuvem()) return Promise.resolve(false);
+    return adminGet('compras').then(function (r) {
+      if (r.ok && r.body && Array.isArray(r.body.compras)) {
+        try { localStorage.setItem('bt_painel_compras', JSON.stringify(r.body.compras)); } catch (e) {}
+        return true;
+      }
+      return false;
+    }, function () { return false; });
+  }
+  function sincronizarEventos() {
+    if (!usaNuvem()) return;
+    indicador('Publicando…', 'warn');
+    adminPost('sincronizar-eventos', { eventos: ST.eventos }).then(function (r) {
+      if (r.ok && r.body && r.body.ok) {
+        NUVEM.bancoVazio = false; indicador('Banco conectado', 'ok');
+        toast((r.body.total || ST.eventos.length) + ' evento(s) publicado(s) no banco! O site já passa a exibir esses dados.');
+        renderTopo(); render();
+      } else {
+        indicador('Erro ao salvar', 'err');
+        toast('Não foi possível publicar: ' + ((r.body && r.body.erro) || ('erro ' + r.status)), 'err');
+      }
+    }, function (e) { indicador('Sem conexão', 'err'); toast('Falha ao publicar: ' + e.message, 'err'); });
+  }
   function evAtual() {
     for (var i = 0; i < ST.eventos.length; i++) if (ST.eventos[i].id === evSelId) return ST.eventos[i];
     return ST.eventos[0];
@@ -56,6 +106,19 @@
     if (ev) { btn.style.display = ''; btn.href = D.urlPaginaEvento(ev); } else { btn.style.display = 'none'; }
     $$('.nav-item').forEach(function (n) { n.classList.toggle('active', n.getAttribute('data-view') === view); });
     contarCompras();
+    var sairBtn = document.getElementById('btn-sair');
+    if (usaNuvem()) {
+      if (!sairBtn) {
+        sairBtn = document.createElement('button');
+        sairBtn.id = 'btn-sair'; sairBtn.type = 'button'; sairBtn.className = 'btn btn-ghost btn-sm';
+        sairBtn.textContent = 'Sair';
+        sairBtn.addEventListener('click', function () {
+          try { sessionStorage.removeItem('bt_admin_pw'); } catch (e) {}
+          location.reload();
+        });
+        $('.top-actions').appendChild(sairBtn);
+      }
+    } else if (sairBtn && sairBtn.parentNode) sairBtn.parentNode.removeChild(sairBtn);
   }
   function ir(v) { view = v; renderTopo(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function render() {
@@ -153,8 +216,14 @@
       '</article>';
     }).join('');
 
-    $('#content').innerHTML =
-      '<div class="card"><div class="card-head"><div><h3>Eventos</h3><p class="hint">Crie eventos, edite as informações e use <strong>Duplicar</strong> para copiar a página para outro evento — o novo evento já sai com página, datas, ingressos, vendedor e gateway copiados.</p></div><button class="btn btn-primary" data-action="ev-novo">+ Novo evento</button></div><div class="card-body"><div class="events-grid">' + cards + '</div></div></div>';
+    var aviso = (usaNuvem() && NUVEM.bancoVazio)
+      ? '<div class="card"><div class="card-body"><strong>O banco de dados está vazio.</strong> <span class="hint">Os eventos atuais estão salvos só neste navegador. Clique em <strong>Publicar eventos no banco</strong> para gravá-los no Supabase e deixá-los disponíveis para todos os visitantes.</span></div></div>'
+      : '';
+    $('#content').innerHTML = aviso +
+      '<div class="card"><div class="card-head"><div><h3>Eventos</h3><p class="hint">Crie eventos, edite as informações e use <strong>Duplicar</strong> para copiar a página para outro evento — o novo evento já sai com página, datas, ingressos, vendedor e gateway copiados.' +
+      (usaNuvem() ? ' Os eventos ficam salvos no banco de dados (Supabase) e são exibidos para todos os visitantes.' : '') + '</p></div><div class="head-actions">' +
+      (usaNuvem() ? '<button class="btn btn-soft" data-action="ev-sync" title="Envia todos os eventos atuais para o Supabase">Publicar eventos no banco</button>' : '') +
+      '<button class="btn btn-primary" data-action="ev-novo">+ Novo evento</button></div></div><div class="card-body"><div class="events-grid">' + cards + '</div></div></div>';
   }
 
   function abrirEventoModal(id) {
@@ -236,7 +305,14 @@
     if (!confirm('Excluir o evento "' + ev.nome + '"? As compras já registradas continuam no painel.')) return;
     ST.eventos = ST.eventos.filter(function (e) { return e.id !== id; });
     if (evSelId === id) evSelId = ST.eventos[0].id;
-    commit(); toast('Evento excluído.'); renderTopo(); render();
+    commit(); toast('Evento excluído.');
+    if (usaNuvem()) {
+      D.apiPost('admin?acao=excluir-evento', { id: id }, cabecalhoAdmin()).then(function (r) {
+        if (!(r.ok && r.body && r.body.ok)) toast('Excluído aqui, mas houve erro ao excluir no banco: ' + ((r.body && r.body.erro) || ('erro ' + r.status)), 'err');
+        else indicador('Banco conectado', 'ok');
+      }, function (e) { toast('Excluído aqui, mas sem conexão com o banco: ' + e.message, 'err'); });
+    }
+    renderTopo(); render();
   }
 
   /* ============ DATAS ============ */
@@ -394,7 +470,17 @@
   function renderPagamentos() {
     var ev = evAtual(), g = ST.gateways;
     var opts = [['mercadopago', 'Mercado Pago'], ['stripe', 'Stripe'], ['asaas', 'Asaas'], ['pagseguro', 'PagSeguro (link de pagamento)'], ['link', 'Link de pagamento personalizado'], ['simulado', 'Simulado (sem gateway)']];
-    $('#content').innerHTML =
+    var avisoServidor = '';
+    if (usaNuvem()) {
+      var mp = NUVEM.mp || {};
+      avisoServidor = '<div class="card"><div class="card-head"><div><h3>Pagamento no servidor (nuvem)</h3><p class="hint">Em produção o checkout do Mercado Pago é processado pelo servidor da Vercel: o Access Token não fica no navegador.</p></div><span class="badge ' + (mp.configurado ? 'ok' : 'err') + '">' + (mp.configurado ? ('Mercado Pago conectado' + (mp.ambiente ? ' (' + mp.ambiente + ')' : '')) : 'Mercado Pago não configurado') + '</span></div><div class="card-body">' +
+        (mp.configurado
+          ? '<p class="hint">Mercado Pago ativo no servidor (MP_ACCESS_TOKEN). Cartão direto no site: <strong>' + (NUVEM.mpPublicKey ? 'sim (MP_PUBLIC_KEY configurada)' : 'não — usa o Checkout do Mercado Pago') + '</strong>. Webhook: <code>' + D.esc((NUVEM.webhook && NUVEM.webhook.url) || '') + '</code>' + (NUVEM.webhook && NUVEM.webhook.segredoConfigurado ? ' (assinatura verificada)' : '') + '.</p>'
+          : '<p class="hint" style="color:#b45309;font-weight:600">Defina MP_ACCESS_TOKEN (e, se quiser cartão direto no site, MP_PUBLIC_KEY) nas variáveis de ambiente da Vercel para ativar o pagamento no servidor. Enquanto não configurar, o checkout usa as credenciais locais abaixo (modo offline).</p>') +
+        '<p class="hint">As credenciais locais abaixo só valem no modo offline (site aberto por arquivo ou cópia estática na Hostinger).</p>' +
+        '</div></div>';
+    }
+    $('#content').innerHTML = avisoServidor +
       '<div class="card"><div class="card-head"><div><h3>Gateway do evento selecionado</h3><p class="hint">Escolha qual gateway será usado quando o cliente pagar uma compra do evento <strong>' + D.esc(ev.nome) + '</strong>. Cada evento pode usar um gateway diferente.</p></div></div><div class="card-body"><div class="field" style="max-width:340px;margin-bottom:0"><label for="gw-ev">Gateway</label><select class="input" id="gw-ev">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (ev.gateway === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div></div>' +
       '<div class="gw-grid">' +
         gwCard('mercadopago', 'Mercado Pago', 'Integração real: Pix com QR Code (API de pagamentos), cartão de crédito (tokenização + pagamento) e fallback para o Checkout do Mercado Pago.',
@@ -435,7 +521,7 @@
     var statusOpts = ['', 'Pago', 'Confirmada', 'Aguardando pagamento', 'Em análise', 'Pendente', 'Recusada', 'Falhou', 'Cancelada'];
     $('#content').innerHTML =
       '<div class="card"><div class="card-head"><div><h3>Compras realizadas</h3><p class="hint">Todas as compras finalizadas no site, com método, gateway e status do pagamento.</p></div>' +
-      '<div class="head-actions"><button class="btn btn-ghost btn-sm" id="cp-export">⬇ Exportar CSV</button><button class="btn btn-danger-soft btn-sm" id="cp-limpar">Limpar tudo</button></div></div>' +
+      '<div class="head-actions">' + (usaNuvem() ? '<button class="btn btn-soft btn-sm" id="cp-atualizar">↻ Atualizar do banco</button>' : '') + '<button class="btn btn-ghost btn-sm" id="cp-export">⬇ Exportar CSV</button><button class="btn btn-danger-soft btn-sm" id="cp-limpar">Limpar tudo</button></div></div>' +
       '<div class="card-body">' +
         '<div class="cp-filters">' +
           '<input class="input" id="cp-busca" placeholder="Buscar por nome, e-mail, pedido…">' +
@@ -448,8 +534,24 @@
     $('#cp-evento').addEventListener('change', function () { filtro.ev = this.value; tabela(); });
     $('#cp-status').addEventListener('change', function () { filtro.status = this.value; tabela(); });
     $('#cp-export').addEventListener('click', exportarCSV);
+    var btnAtualizar = $('#cp-atualizar');
+    if (btnAtualizar) btnAtualizar.addEventListener('click', function () {
+      btnAtualizar.disabled = true; btnAtualizar.textContent = 'Atualizando…';
+      recarregarCompras().then(function (ok) {
+        btnAtualizar.disabled = false; btnAtualizar.textContent = '↻ Atualizar do banco';
+        if (ok) { tabela(); contarCompras(); toast('Compras atualizadas do banco!'); }
+        else toast('Não foi possível atualizar as compras.', 'err');
+      });
+    });
     $('#cp-limpar').addEventListener('click', function () {
-      if (!confirm('Apagar TODAS as compras registradas?')) return;
+      if (!confirm('Apagar TODAS as compras registradas?' + (usaNuvem() ? ' Isso também apaga as compras no banco de dados (Supabase).' : ''))) return;
+      if (usaNuvem()) {
+        adminPost('limpar-compras', {}).then(function (r) {
+          if (r.ok && r.body && r.body.ok) { D.limparCompras(); tabela(); contarCompras(); toast('Compras apagadas no banco.'); }
+          else toast('Não foi possível limpar no banco: ' + ((r.body && r.body.erro) || ('erro ' + r.status)), 'err');
+        }, function (e) { toast('Falha ao limpar no banco: ' + e.message, 'err'); });
+        return;
+      }
       D.limparCompras(); tabela(); contarCompras(); toast('Compras apagadas.');
     });
     function tabela() {
@@ -501,7 +603,7 @@
         row('Cupom', c.cupom ? c.cupom + ' (' + (c.desconto ? 'R$ ' + D.fmtBRL(c.desconto) : '') + ')' : '') +
         row('Método', c.metodo) + row('Gateway', c.gateway) + row('Comprador', c.nome) + row('CPF', c.cpf) +
         row('E-mail de recebimento', c.emailRecebimento) + row('Endereço', c.endereco) +
-        row('Cartão', c.cartao ? (c.cartao.numero + ' · ' + c.cartao.nome + ' · val ' + c.cartao.validade + ' · ' + c.cartao.parcelas + 'x') : '') +
+        row('Cartão', c.cartao ? [c.cartao.numero, c.cartao.nome, c.cartao.validade ? 'val ' + c.cartao.validade : '', c.cartao.parcelas ? c.cartao.parcelas + 'x' : ''].filter(Boolean).join(' · ') : '') +
         row('ID Mercado Pago', c.mpPaymentId) + row('ID Stripe', c.stripeSessionId) + row('ID Asaas', c.asaasPaymentId) +
       '</dl></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" data-action="modal-fechar">Fechar</button></div>', 560);
@@ -536,6 +638,10 @@
       ST.usuario.primeiroNome = nomeCurto; ST.usuario.nomeCompleto = nomeCompleto;
       ST.usuario.cpf = $('#cf-cpf').value.trim(); ST.usuario.email = $('#cf-email').value.trim();
       commit(); toast('Usuário atualizado!');
+      if (usaNuvem()) adminPost('salvar-config', { usuario: ST.usuario }).then(function (r) {
+        if (r.ok && r.body && r.body.ok) toast('Usuário salvo no banco de dados também!');
+        else toast('Salvo localmente, mas houve erro no banco: ' + ((r.body && r.body.erro) || ('erro ' + r.status)), 'err');
+      }, function (e) { toast('Salvo localmente, mas sem conexão com o banco: ' + e.message, 'err'); });
     });
     $('#cf-backup').addEventListener('click', function () {
       var pack = { app: 'buyticket-local', quando: new Date().toISOString(), painel: ST, compras: D.compras() };
@@ -574,6 +680,7 @@
     if (a === 'ir') { ir(t.getAttribute('data-view')); return; }
     if (a === 'modal-fechar') { fecharModal(); return; }
     if (a === 'ev-novo') { abrirEventoModal(null); return; }
+    if (a === 'ev-sync') { sincronizarEventos(); return; }
     if (a === 'ev-editar') { abrirEventoModal(t.getAttribute('data-id')); return; }
     if (a === 'ev-duplicar') { duplicarEvento(t.getAttribute('data-id')); return; }
     if (a === 'ev-excluir') { excluirEvento(t.getAttribute('data-id')); return; }
@@ -611,7 +718,103 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharModal(); });
   $('#ev-select').addEventListener('change', function () { evSelId = this.value; renderTopo(); render(); });
 
+  /* ============ nuvem (Supabase) ============ */
+  function carregarDadosNuvem() {
+    $('#content').innerHTML = '<div class="empty"><strong>Carregando dados do banco…</strong>Aguarde um instante.</div>';
+    Promise.all([adminGet('eventos'), adminGet('compras'), adminGet('config')]).then(function (rs) {
+      var re = rs[0], rc = rs[1], rcfg = rs[2];
+      if (!re.ok) toast('Erro ao carregar eventos: ' + ((re.body && re.body.erro) || re.status), 'err');
+      else if (re.body && Array.isArray(re.body.eventos) && re.body.eventos.length) {
+        ST.eventos = re.body.eventos;
+        NUVEM.bancoVazio = false;
+        if (!ST.eventos.some(function (e) { return e.id === evSelId; })) evSelId = ST.eventos[0].id;
+      } else {
+        NUVEM.bancoVazio = true;
+        if (!ST.eventos.length) ST.eventos = D.estadoPadrao().eventos;
+      }
+      if (rc.ok && rc.body && Array.isArray(rc.body.compras)) {
+        try { localStorage.setItem('bt_painel_compras', JSON.stringify(rc.body.compras)); } catch (e) {}
+      }
+      if (rcfg.ok && rcfg.body) {
+        if (rcfg.body.usuario) { for (var k in rcfg.body.usuario) if (rcfg.body.usuario[k]) ST.usuario[k] = rcfg.body.usuario[k]; }
+        NUVEM.mp = rcfg.body.mercadopago || NUVEM.mp;
+        NUVEM.mpPublicKey = !!(rcfg.body.mercadopago && rcfg.body.mercadopago.publicKeyConfigurada);
+        NUVEM.webhook = rcfg.body.webhook || null;
+      }
+      D.salvarEstado(ST);
+      modoTexto();
+      indicador('Banco conectado', 'ok');
+      view = 'visao';
+      renderTopo(); render();
+      if (NUVEM.bancoVazio) toast('Banco conectado, mas ainda está vazio: publique os eventos em “Eventos → Publicar eventos no banco”.', 'warn');
+      else toast('Conectado ao banco de dados!');
+    }, function (e) {
+      indicador('Sem conexão', 'err');
+      toast('Falha ao carregar dados do banco: ' + e.message, 'err');
+      renderTopo(); render();
+    });
+  }
+
+  function entrarNuvem() {
+    $('#content').innerHTML = '<div class="empty"><strong>Conectando ao banco…</strong>Aguarde um instante.</div>';
+    D.api('admin?acao=login', { headers: cabecalhoAdmin() }, 8000).then(function (r) {
+      if (r.status === 401) {
+        NUVEM.senha = '';
+        try { sessionStorage.removeItem('bt_admin_pw'); } catch (e) {}
+        renderLogin('Senha incorreta. Confira ADMIN_PASSWORD na Vercel.');
+        return;
+      }
+      if (!r.ok) { renderLogin((r.body && r.body.erro) || ('Erro ' + r.status + ' ao conectar no banco.')); return; }
+      NUVEM.ativo = true; NUVEM.logado = true;
+      try { sessionStorage.setItem('bt_admin_pw', NUVEM.senha); } catch (e) {}
+      carregarDadosNuvem();
+    }, function (e) { renderLogin('Falha de conexão com o servidor: ' + e.message); });
+  }
+
+  function renderLogin(erro) {
+    view = '';
+    $('#view-title').textContent = 'Painel administrativo';
+    $('#ev-select-wrap').style.display = 'none';
+    $('#btn-ver-site').style.display = 'none';
+    $$('.nav-item').forEach(function (n) { n.classList.remove('active'); });
+    $('#content').innerHTML =
+      '<div class="card" style="max-width:480px;margin:48px auto"><div class="card-head"><div><h3>Entrar no painel</h3><p class="hint">Banco de dados conectado (Supabase). Digite a senha de administrador configurada em <strong>ADMIN_PASSWORD</strong> na Vercel.</p></div></div><div class="card-body">' +
+        '<div class="field"><label for="adm-pw">Senha do painel</label><input class="input" id="adm-pw" type="password" autocomplete="current-password" placeholder="••••••••"></div>' +
+        (erro ? '<p class="hint" style="color:#dc2626;font-weight:600">' + D.esc(erro) + '</p>' : '') +
+        '<div class="form-actions"><button class="btn btn-primary" id="adm-entrar">Entrar</button></div>' +
+      '</div></div>';
+    var inp = $('#adm-pw'); if (inp) inp.focus();
+    function tentar() {
+      var pw = $('#adm-pw').value;
+      if (!pw) { $('#adm-pw').focus(); return; }
+      NUVEM.senha = pw;
+      entrarNuvem();
+    }
+    $('#adm-entrar').addEventListener('click', tentar);
+    if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') tentar(); });
+  }
+
+  function iniciarLocal() {
+    NUVEM.ativo = false; NUVEM.logado = false;
+    modoTexto();
+    indicador('Modo local (sem banco)', 'muted');
+    renderTopo(); render();
+  }
+
+  function detectarModo() {
+    indicador('verificando banco…', 'muted');
+    D.api('config', {}, 3500).then(function (r) {
+      var c = r.ok && r.body && r.body.nuvem ? r.body : null;
+      if (!c) return iniciarLocal();
+      NUVEM.disponivel = true;
+      NUVEM.mp = c.mercadopago || NUVEM.mp;
+      var pwSalva = '';
+      try { pwSalva = sessionStorage.getItem('bt_admin_pw') || ''; } catch (e) {}
+      if (pwSalva) { NUVEM.senha = pwSalva; entrarNuvem(); }
+      else { indicador('nuvem: faça login', 'warn'); renderLogin(''); }
+    }, function () { iniciarLocal(); });
+  }
+
   /* ============ boot ============ */
-  renderTopo();
-  render();
+  detectarModo();
 })();
