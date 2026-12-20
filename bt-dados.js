@@ -7,6 +7,7 @@
   var CKEY = 'bt_painel_compras';
   var LEGACY = 'bt_painel_dados';
   var PENDING = 'bt_pending_compra';
+  var MAX_QTD = 10;
 
   var SITE_REAL = 'https://buyticketbrasil.com/';
   var VENDER_URL = 'https://buyticketbrasil.com/sellers/verify';
@@ -494,6 +495,16 @@
     } catch (e) {}
     if (!dataEscolhida) dataEscolhida = ev.datas[0] || null;
 
+    /* quantidade de ingressos (1 a MAX_QTD), mantida na sessao para este evento */
+    var quantidade = 1;
+    try {
+      var sQtd = JSON.parse(sessionStorage.getItem('bt_qtd') || 'null');
+      if (sQtd && sQtd.ev === ev.slug) {
+        var qn = Math.floor(Number(sQtd.quantidade));
+        if (qn >= 1 && qn <= MAX_QTD) quantidade = qn;
+      }
+    } catch (e) {}
+
     /* ---- conteudo do evento ---- */
     var nomeEl = document.querySelector('[class*=__eventName]'); if (nomeEl) nomeEl.textContent = ev.nome;
     var metaEl = document.querySelector('.CheckoutTicketDetailsCard-module__wYN6EG__eventMeta');
@@ -523,10 +534,46 @@
     var wv = document.querySelector('[class*=__warningValue]');
     if (wv && wv.childNodes[0]) wv.childNodes[0].textContent = 'R$\u00A0' + fmtBRL(v.precoVendedorPago) + '.';
 
+    /* ---- seletor de quantidade de ingressos ---- */
+    var detalhes = document.querySelector('[class*=__detailGrid]');
+    if (detalhes && !document.getElementById('bt-qtd-row')) {
+      var qtdRow = document.createElement('div');
+      qtdRow.id = 'bt-qtd-row';
+      qtdRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(17,24,39,.08)';
+      qtdRow.innerHTML =
+        '<div><div style="font-weight:700;font-size:14px;line-height:1.25">Quantidade de ingressos</div>' +
+        '<div style="font-size:12px;color:#6b7280;margin-top:2px">Escolha de 1 a ' + MAX_QTD + ' ingressos</div></div>' +
+        '<div style="display:inline-flex;align-items:center;border:1px solid #d1d5db;border-radius:12px;overflow:hidden;background:#fff;flex:none">' +
+          '<button type="button" id="bt-qtd-menos" aria-label="Diminuir quantidade" style="width:38px;height:38px;border:0;background:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;color:#5c4bf9">\u2212</button>' +
+          '<span id="bt-qtd-val" aria-live="polite" style="min-width:34px;text-align:center;font-weight:800;font-size:15px;color:#111827">1</span>' +
+          '<button type="button" id="bt-qtd-mais" aria-label="Aumentar quantidade" style="width:38px;height:38px;border:0;background:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;color:#5c4bf9">+</button>' +
+        '</div>';
+      detalhes.parentNode.insertBefore(qtdRow, detalhes.nextSibling);
+      var btnQtdMenos = document.getElementById('bt-qtd-menos'), btnQtdMais = document.getElementById('bt-qtd-mais');
+      mostrarQtd();
+      btnQtdMenos.addEventListener('click', function () { mudarQtd(quantidade - 1); });
+      btnQtdMais.addEventListener('click', function () { mudarQtd(quantidade + 1); });
+    }
+    function mostrarQtd() {
+      var elQtd = document.getElementById('bt-qtd-val');
+      if (elQtd) elQtd.textContent = String(quantidade);
+      var elMenos = document.getElementById('bt-qtd-menos'), elMais = document.getElementById('bt-qtd-mais');
+      if (elMenos) { elMenos.disabled = quantidade <= 1; elMenos.style.opacity = quantidade <= 1 ? '.35' : '1'; elMenos.style.cursor = quantidade <= 1 ? 'default' : 'pointer'; }
+      if (elMais) { elMais.disabled = quantidade >= MAX_QTD; elMais.style.opacity = quantidade >= MAX_QTD ? '.35' : '1'; elMais.style.cursor = quantidade >= MAX_QTD ? 'default' : 'pointer'; }
+    }
+    function mudarQtd(nova) {
+      nova = Math.max(1, Math.min(MAX_QTD, parseInt(nova, 10) || 1));
+      if (nova === quantidade) return;
+      quantidade = nova;
+      try { sessionStorage.setItem('bt_qtd', JSON.stringify({ ev: ev.slug, quantidade: quantidade })); } catch (e) {}
+      mostrarQtd();
+      renderValores();
+    }
+
     /* ---- valores / cupom ---- */
     var cupom = null;
     function calc() {
-      var base = Number(v.valorAnuncio || 0);
+      var base = Number(v.valorAnuncio || 0) * quantidade;
       var taxa = base * Number(v.taxaPct || 0) / 100;
       var desconto = cupom ? base * Number(cupom.descontoPct || 0) / 100 : 0;
       return { base: base, taxa: taxa, desconto: desconto, total: base - desconto + taxa };
@@ -537,6 +584,8 @@
       if (valores.length >= 2) {
         valores[0].textContent = 'R$\u00A0' + fmtBRL(c.base);
         valores[1].textContent = 'R$\u00A0' + fmtBRL(c.taxa);
+        var labIngresso = valores[0].parentNode ? valores[0].parentNode.querySelector('[class*=__label]') : null;
+        if (labIngresso) labIngresso.textContent = 'Ingresso' + (quantidade > 1 ? ' (' + quantidade + 'x)' : '');
       }
       var nota = document.querySelector('[class*=PriceSummaryCard-module__Jz218q__note]');
       if (nota) nota.textContent = 'Inclui R$\u00A0' + fmtBRL(c.taxa * 0.0565) + ' de tributos aprox.';
@@ -633,6 +682,7 @@
         evento: ev.nome, eventoSlug: ev.slug,
         dataEvento: dataEscolhida ? dataEventoCurta(dataEscolhida) : '',
         tipo: (sel && sel.tipo) || '', categoria: (sel && sel.categoria) || '',
+        quantidade: quantidade, valorUnitario: round2(Number(v.valorAnuncio || 0)),
         valorTotal: round2(total),
         cupom: cupom ? cupom.codigo : '', desconto: cupom ? round2(calc().desconto) : 0,
         metodo: metodoSelecionado() === 'card' ? 'Cart\u00E3o de cr\u00E9dito' : 'Pix',
@@ -956,6 +1006,7 @@
         dataId: dataEscolhida && dataEscolhida.id,
         tipo: (sel && sel.tipo) || '',
         categoria: (sel && sel.categoria) || '',
+        quantidade: quantidade,
         cupom: cupom ? cupom.codigo : '',
         metodo: metodo,
         comprador: { nome: c.nome, email: c.email, cpf: c.cpf },

@@ -1,9 +1,11 @@
 const crypto = require('crypto');
 const L = require('../lib/core');
 
-function calcular(ev, cupomDigitado) {
+function calcular(ev, cupomDigitado, quantidade) {
   const v = ev.vendedor || {};
-  const base = L.r2(v.valorAnuncio);
+  const qtd = Math.max(1, Math.min(L.MAX_INGRESSOS, parseInt(quantidade, 10) || 1));
+  const unitario = L.r2(v.valorAnuncio);
+  const base = L.r2(unitario * qtd);
   const taxa = L.r2(base * (Number(v.taxaPct) || 0) / 100);
   let desconto = 0, cupom = '';
   if (cupomDigitado) {
@@ -13,7 +15,7 @@ function calcular(ev, cupomDigitado) {
     desconto = L.r2(base * pct / 100);
     cupom = String(c.codigo).toUpperCase();
   }
-  return { base: base, taxa: taxa, desconto: desconto, cupom: cupom, total: L.r2(base + taxa - desconto) };
+  return { base: base, taxa: taxa, desconto: desconto, cupom: cupom, total: L.r2(base + taxa - desconto), quantidade: qtd, valorUnitario: unitario };
 }
 
 async function marcarFalha(compraId, msg) {
@@ -53,7 +55,18 @@ module.exports = async function (req, res) {
     if ((ev.tipos || []).indexOf(b.tipo) < 0 || (ev.categorias || []).indexOf(b.categoria) < 0) {
       return res.status(400).json({ erro: 'Escolha um tipo e uma categoria válidos.' });
     }
-    const conta = calcular(ev, String(b.cupom || '').trim());
+    const qtdRecebida = b.quantidade;
+    let quantidade = 1;
+    if (qtdRecebida !== undefined && qtdRecebida !== null && qtdRecebida !== '') {
+      const invalida = typeof qtdRecebida === 'boolean' || typeof qtdRecebida === 'object'
+        || (typeof qtdRecebida === 'string' && !/^\d+$/.test(qtdRecebida.trim()));
+      const n = invalida ? NaN : Number(qtdRecebida);
+      if (!Number.isInteger(n) || n < 1 || n > L.MAX_INGRESSOS) {
+        return res.status(400).json({ erro: 'Quantidade inválida. Escolha de 1 a ' + L.MAX_INGRESSOS + ' ingressos.' });
+      }
+      quantidade = n;
+    }
+    const conta = calcular(ev, String(b.cupom || '').trim(), quantidade);
     if (conta.erro) return res.status(400).json({ erro: conta.erro });
     if (!(conta.total > 0)) return res.status(400).json({ erro: 'Valor inválido para este evento.' });
 
@@ -83,6 +96,7 @@ module.exports = async function (req, res) {
       evento: ev.nome, eventoSlug: ev.slug,
       dataEvento: [data.dia, data.mesAno].filter(Boolean).join(' / '),
       tipo: b.tipo, categoria: b.categoria,
+      quantidade: conta.quantidade, valorUnitario: conta.valorUnitario,
       valorTotal: conta.total, valorBase: conta.base, valorTaxa: conta.taxa, desconto: conta.desconto, cupom: conta.cupom,
       metodo: metodo === 'pix' ? 'Pix' : (metodo === 'cartao' ? 'Cartão de crédito' : 'Checkout Mercado Pago'),
       gateway: 'Mercado Pago', nome: nome, cpf: cpf, emailRecebimento: email,
@@ -142,7 +156,7 @@ module.exports = async function (req, res) {
 
     /* metodo === 'link': Checkout Pro do Mercado Pago (hospedado) */
     const pref = await L.mp('POST', '/checkout/preferences', {
-      items: [{ id: ev.slug, title: descricao, quantity: 1, unit_price: conta.total, currency_id: 'BRL' }],
+      items: [{ id: ev.slug, title: (descricao + (conta.quantidade > 1 ? ' (' + conta.quantidade + ' ingressos)' : '')).slice(0, 250), quantity: 1, unit_price: conta.total, currency_id: 'BRL' }],
       payer: { name: nome, email: email, identification: { type: 'CPF', number: cpf } },
       external_reference: id, notification_url: notif,
       statement_descriptor: 'BUYTICKET',

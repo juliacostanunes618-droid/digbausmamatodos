@@ -370,7 +370,7 @@
           '<div class="add-row"><input class="input" id="ct-novo" placeholder="Ex.: Inteira, Meia-entrada, VIP…"><button class="btn btn-primary btn-sm" id="ct-add">Adicionar</button></div>' +
         '</div></div>' +
       '</div>' +
-      '<div class="card"><div class="card-head"><div><h3>Como funciona</h3></div></div><div class="card-body"><p class="hint">Na página do evento o cliente escolhe um <strong>Tipo</strong> e uma <strong>Categoria</strong>; o botão <strong>Comprar</strong> só é liberado depois que os dois forem escolhidos. As opções adicionadas aqui ficam disponíveis na hora para o evento <strong>' + D.esc(ev.nome) + '</strong>.</p></div></div>';
+      '<div class="card"><div class="card-head"><div><h3>Como funciona</h3></div></div><div class="card-body"><p class="hint">Na página do evento o cliente escolhe um <strong>Tipo</strong> e uma <strong>Categoria</strong>; o botão <strong>Comprar</strong> só é liberado depois que os dois forem escolhidos. Na Sacola (checkout) ele também escolhe a <strong>quantidade de ingressos</strong> (de 1 a 10) e o valor total é multiplicado por ela. As opções adicionadas aqui ficam disponíveis na hora para o evento <strong>' + D.esc(ev.nome) + '</strong>.</p></div></div>';
 
     function chips(campo, elChips) {
       var arr = ev[campo];
@@ -412,7 +412,7 @@
           '<div class="preview-card" id="co-prev"></div>' +
         '</div></div>' +
       '</div>' +
-      '<div class="card"><div class="card-head"><div><h3>Cupons de desconto</h3><p class="hint">Cupons aceitos no checkout deste evento. O desconto é aplicado sobre o valor do ingresso.</p></div><div class="head-actions"><button class="btn btn-ghost btn-sm" id="cu-add">+ Adicionar cupom</button><button class="btn btn-primary btn-sm" id="cu-salvar">Salvar cupons</button></div></div><div class="card-body"><div id="cu-rows"></div></div></div>';
+      '<div class="card"><div class="card-head"><div><h3>Cupons de desconto</h3><p class="hint">Cupons aceitos no checkout deste evento. O desconto é aplicado sobre o valor dos ingressos do pedido (já multiplicado pela quantidade).</p></div><div class="head-actions"><button class="btn btn-ghost btn-sm" id="cu-add">+ Adicionar cupom</button><button class="btn btn-primary btn-sm" id="cu-salvar">Salvar cupons</button></div></div><div class="card-body"><div id="cu-rows"></div></div></div>';
 
     function prev() {
       var base = Number($('#co-valor').value) || 0, taxa = base * (Number($('#co-taxa').value) || 0) / 100;
@@ -422,7 +422,7 @@
         '<div class="pv-row"><span>Taxa de serviço (' + (Number($('#co-taxa').value) || 0) + '%)</span><span class="v">R$ ' + D.fmtBRL(taxa) + '</span></div>' +
         '<div class="pv-row"><span>Faixa de aviso do vendedor</span><span class="v">R$ ' + D.fmtBRL(Number($('#co-preco').value) || 0) + '</span></div>' +
         '<div class="pv-row total"><span>Valor total</span><span class="v">R$ ' + D.fmtBRL(total) + '</span></div>' +
-        '<div class="pv-note">Prévia baseada no valor do anúncio e na taxa de serviço. Cupons são aplicados no checkout do cliente.</div>';
+        '<div class="pv-note">Prévia baseada em 1 ingresso, no valor do anúncio e na taxa de serviço. No checkout o cliente pode escolher de 1 a 10 ingressos (os valores são multiplicados pela quantidade) e aplicar cupons.</div>';
     }
     ['#co-valor', '#co-taxa', '#co-preco'].forEach(function (id) { $(id).addEventListener('input', prev); });
     prev();
@@ -566,7 +566,7 @@
             '<td><div class="cell-main">' + D.esc(c.id) + '</div><div class="cell-sub">' + D.esc(c.quando || '') + '</div></td>' +
             '<td>' + D.esc(c.evento || '') + '<div class="cell-sub">' + D.esc(c.dataEvento || '') + '</div></td>' +
             '<td><div class="cell-main">' + D.esc(c.nome || '') + '</div><div class="cell-sub">' + D.esc(c.emailRecebimento || '') + '</div></td>' +
-            '<td>' + D.esc([c.tipo, c.categoria].filter(Boolean).join(' · ') || '—') + '</td>' +
+            '<td>' + D.esc(((Number(c.quantidade) || 1) > 1 ? (Number(c.quantidade) || 1) + 'x · ' : '') + ([c.tipo, c.categoria].filter(Boolean).join(' · ') || '—')) + '</td>' +
             '<td class="num">R$ ' + D.fmtBRL(c.valorTotal) + '</td>' +
             '<td>' + D.esc(c.metodo || '') + '<div class="cell-sub">' + D.esc(c.gateway || '') + '</div></td>' +
             '<td>' + statusBadge(c.status) + '</td>' +
@@ -579,7 +579,7 @@
   function exportarCSV() {
     var lista = D.compras();
     if (!lista.length) { toast('Nenhuma compra para exportar.', 'warn'); return; }
-    var cols = ['id', 'quando', 'evento', 'eventoSlug', 'dataEvento', 'tipo', 'categoria', 'valorTotal', 'cupom', 'desconto', 'metodo', 'gateway', 'status', 'nome', 'cpf', 'emailRecebimento', 'endereco', 'cartaoNumero', 'cartaoNome', 'cartaoValidade', 'cartaoParcelas'];
+    var cols = ['id', 'quando', 'evento', 'eventoSlug', 'dataEvento', 'tipo', 'categoria', 'quantidade', 'valorUnitario', 'valorTotal', 'cupom', 'desconto', 'metodo', 'gateway', 'status', 'nome', 'cpf', 'emailRecebimento', 'endereco', 'cartaoNumero', 'cartaoNome', 'cartaoValidade', 'cartaoParcelas'];
     var csv = cols.join(';') + '\r\n';
     lista.forEach(function (c) {
       var flat = {};
@@ -599,7 +599,9 @@
       '<div class="modal-head"><h3>Pedido ' + D.esc(c.id) + '</h3><button class="icon-btn" data-action="modal-fechar">✕</button></div>' +
       '<div class="modal-body"><dl class="det-grid">' +
         row('Status', c.status) + row('Data da compra', c.quando) + row('Evento', c.evento) + row('Data do evento', c.dataEvento) +
-        row('Tipo', c.tipo) + row('Categoria', c.categoria) + row('Valor total', 'R$ ' + D.fmtBRL(c.valorTotal)) +
+        row('Tipo', c.tipo) + row('Categoria', c.categoria) +
+        row('Quantidade', c.quantidade != null ? (Number(c.quantidade) || 1) + ((Number(c.quantidade) || 1) > 1 ? ' ingressos' : ' ingresso') + (c.valorUnitario ? ' · unitário R$ ' + D.fmtBRL(c.valorUnitario) : '') : '') +
+        row('Valor total', 'R$ ' + D.fmtBRL(c.valorTotal)) +
         row('Cupom', c.cupom ? c.cupom + ' (' + (c.desconto ? 'R$ ' + D.fmtBRL(c.desconto) : '') + ')' : '') +
         row('Método', c.metodo) + row('Gateway', c.gateway) + row('Comprador', c.nome) + row('CPF', c.cpf) +
         row('E-mail de recebimento', c.emailRecebimento) + row('Endereço', c.endereco) +

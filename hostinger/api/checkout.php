@@ -7,10 +7,12 @@ bt_limitar(30, 'checkout');
 
 $compraId = null;
 
-function bt_calcular($ev, $cupomDigitado)
+function bt_calcular($ev, $cupomDigitado, $quantidade = 1)
 {
+    $quantidade = max(1, min(BT_MAX_INGRESSOS, (int) $quantidade));
     $v = isset($ev['vendedor']) && is_array($ev['vendedor']) ? $ev['vendedor'] : array();
-    $base = bt_r2(isset($v['valorAnuncio']) ? $v['valorAnuncio'] : 0);
+    $unitario = bt_r2(isset($v['valorAnuncio']) ? $v['valorAnuncio'] : 0);
+    $base = bt_r2($unitario * $quantidade);
     $taxa = bt_r2($base * (float) (isset($v['taxaPct']) ? $v['taxaPct'] : 0) / 100);
     $desconto = 0.0;
     $cupom = '';
@@ -35,7 +37,9 @@ function bt_calcular($ev, $cupomDigitado)
         'taxa' => $taxa,
         'desconto' => $desconto,
         'cupom' => $cupom,
-        'total' => bt_r2($base + $taxa - $desconto)
+        'total' => bt_r2($base + $taxa - $desconto),
+        'quantidade' => $quantidade,
+        'valorUnitario' => $unitario
     );
 }
 
@@ -98,7 +102,9 @@ try {
         bt_erro('Escolha um tipo e uma categoria válidos.', 400);
     }
 
-    $conta = bt_calcular($ev, trim((string) (isset($b['cupom']) ? $b['cupom'] : '')));
+    $quantidade = bt_quantidade(isset($b['quantidade']) ? $b['quantidade'] : null);
+
+    $conta = bt_calcular($ev, trim((string) (isset($b['cupom']) ? $b['cupom'] : '')), $quantidade);
     if (isset($conta['erro'])) bt_erro($conta['erro'], 400);
     if (!($conta['total'] > 0)) bt_erro('Valor inválido para este evento.', 400);
 
@@ -141,6 +147,8 @@ try {
         'dataEvento' => trim((isset($data['dia']) ? $data['dia'] : '') . ' / ' . (isset($data['mesAno']) ? $data['mesAno'] : '')),
         'tipo' => $tipo,
         'categoria' => $categoria,
+        'quantidade' => $conta['quantidade'],
+        'valorUnitario' => $conta['valorUnitario'],
         'valorTotal' => $conta['total'],
         'valorBase' => $conta['base'],
         'valorTaxa' => $conta['taxa'],
@@ -230,10 +238,11 @@ try {
     }
 
     /* Checkout Pro (link) */
+    $tituloItem = substr($descricao . ($conta['quantidade'] > 1 ? ' (' . $conta['quantidade'] . ' ingressos)' : ''), 0, 250);
     $pref = bt_mp('POST', '/checkout/preferences', array(
         'items' => array(array(
             'id' => isset($ev['slug']) ? $ev['slug'] : '',
-            'title' => $descricao,
+            'title' => $tituloItem,
             'quantity' => 1,
             'unit_price' => $conta['total'],
             'currency_id' => 'BRL'

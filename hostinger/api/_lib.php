@@ -5,6 +5,7 @@
    ===================================================================== */
 
 date_default_timezone_set('America/Sao_Paulo');
+if (!defined('BT_MAX_INGRESSOS')) define('BT_MAX_INGRESSOS', 10);
 
 class BtErro extends RuntimeException
 {
@@ -197,6 +198,20 @@ function bt_r2($x)
 function bt_digitos($s)
 {
     return preg_replace('/\D+/', '', (string) $s);
+}
+
+/* Quantidade de ingressos por pedido (1 a BT_MAX_INGRESSOS); ausente = 1 */
+function bt_quantidade($valor)
+{
+    if ($valor === null || $valor === '') return 1;
+    if (is_bool($valor) || !is_scalar($valor)) {
+        throw new BtErro('Quantidade inválida. Escolha de 1 a ' . BT_MAX_INGRESSOS . ' ingressos.', 400);
+    }
+    $q = filter_var(trim((string) $valor), FILTER_VALIDATE_INT);
+    if ($q === false || $q < 1 || $q > BT_MAX_INGRESSOS) {
+        throw new BtErro('Quantidade inválida. Escolha de 1 a ' . BT_MAX_INGRESSOS . ' ingressos.', 400);
+    }
+    return (int) $q;
 }
 
 function bt_decode($txt)
