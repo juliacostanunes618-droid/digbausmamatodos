@@ -91,6 +91,37 @@
 
   var DESCRICAO_EV3 = '<p>\uD83C\uDFB5 <strong>Sandy E Junior: Nada \u00C9 Por Acaso</strong><br><strong>Hor\u00E1rio:</strong> Abertura dos port\u00F5es \u00E0s 16h00 e in\u00EDcio dos shows \u00E0s 19h30.</p><p>Vinte anos ap\u00F3s o an\u00FAncio do fim da dupla, Sandy e Junior voltam a dividir o palco em S\u00E3o Paulo (SP) com a resid\u00EAncia art\u00EDstica "Nada \u00C9 Por Acaso", celebrando d\u00E9cadas de sucessos e a conex\u00E3o afetiva constru\u00EDda com diferentes gera\u00E7\u00F5es de f\u00E3s. O espet\u00E1culo acontece no Nubank Parque e no MorumBIS.</p><p>\uD83D\uDD34 <strong>Acesso E Transfer\u00EAncia:</strong> Ticketmaster: Ingresso digital entregue via app Quentro (Android e iOS). Transfer\u00EAncias habilitadas entre 30 e 7 dias antes do show, conforme pol\u00EDtica da Ticketmaster Brasil. QR Code din\u00E2mico - atualiza constantemente por seguran\u00E7a. Prints n\u00E3o s\u00E3o aceitos na entrada - o ingresso precisa ser apresentado diretamente pelo aplicativo.</p><p>\uD83D\uDCCD <strong>Assentos Marcados:</strong> Esse evento possui lugares numerados. Dessa forma n\u00E3o \u00E9 poss\u00EDvel adquirir lugares juntos. Voc\u00EA s\u00F3 saber\u00E1 o local exato, atrav\u00E9s do chat com o vendedor.</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket \u00E9 um marketplace secund\u00E1rio, n\u00E3o definimos o valor de nenhum ingresso. Os pre\u00E7os s\u00E3o estabelecidos pelos vendedores com base na oferta, demanda e localiza\u00E7\u00E3o do assento. Sempre exibimos a op\u00E7\u00E3o mais barata dispon\u00EDvel primeiro.</p>';
 
+  var DESCRICAO_EV4 = '<p>\uD83C\uDFB5 <strong>U2 - S\u00E3o Paulo</strong><br><strong>Hor\u00E1rio:</strong> Show \u00E0s 21:00 (abertura dos port\u00F5es \u00E0s 16:00).</p><p>A lend\u00E1ria banda U2 se apresenta em S\u00E3o Paulo no Est\u00E1dio do Morumbis com um show espetacular recheado de grandes sucessos do rock mundial.</p><p>\uD83C\uDFAB <strong>Acesso E Transfer\u00EAncia:</strong> Ticketmaster: Ingresso digital entregue via app Quentro (Android e iOS). Transfer\u00EAncias habilitadas entre 30 e 7 dias antes do show, conforme pol\u00EDtica da Ticketmaster Brasil. QR Code din\u00E2mico \u2014 atualiza constantemente por seguran\u00E7a. Prints n\u00E3o s\u00E3o aceitos na entrada \u2014 o ingresso precisa ser apresentado diretamente pelo aplicativo.</p><p>\u26A0\uFE0F <strong>Restri\u00E7\u00F5es:</strong> Pacotes VIPs e Red Zone n\u00E3o s\u00E3o transfer\u00EDveis e por isso n\u00E3o s\u00E3o revendidos nesta plataforma.</p><p>\uD83C\uDFDF\uFE0F <strong>Ingressos Fan Ticket:</strong> Esse ingresso garante o acesso ao evento. O setor somente ser\u00E1 revelado no dia do show, podendo incluir qualquer n\u00EDvel de pre\u00E7o.</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket \u00E9 um marketplace secund\u00E1rio, n\u00E3o definimos o valor de nenhum ingresso. Os pre\u00E7os s\u00E3o estabelecidos pelos vendedores com base na oferta, demanda e localiza\u00E7\u00E3o do assento. Sempre exibimos a op\u00E7\u00E3o mais barata dispon\u00EDvel primeiro.</p>';
+
+  function evento4() {
+    return {
+      id: 'ev-4',
+      slug: 'u2-sao-paulo',
+      nome: 'U2 - S\u00E3o Paulo',
+      cidade: 'S\u00E3o Paulo',
+      local: 'Est\u00E1dio do Morumbis',
+      imagem: 'https://assets.buyticketbrasil.com/events/d31a41b6-267d-4373-bd80-d282c2f7da59/flyer/31545bef-0fb9-459a-90c5-50c52bd863d1',
+      poster: '',
+      ticketeira: 'Ticketmaster',
+      tags: ['Destaque', 'Rock'],
+      descricaoHtml: DESCRICAO_EV4,
+      gateway: 'mercadopago',
+      linkPagamento: '',
+      datas: [
+        { id: 'd1', dia: '10', mesAno: 'Mar 2027', mes: 'Mar\u00E7o', semana: 'Quarta', cidade: 'S\u00E3o Paulo', local: 'Est\u00E1dio do Morumbis' },
+        { id: 'd2', dia: '12', mesAno: 'Mar 2027', mes: 'Mar\u00E7o', semana: 'Sexta', cidade: 'S\u00E3o Paulo', local: 'Est\u00E1dio MorumBIS' },
+        { id: 'd3', dia: '14', mesAno: 'Mar 2027', mes: 'Mar\u00E7o', semana: 'Domingo', cidade: 'S\u00E3o Paulo', local: 'Est\u00E1dio do Morumbis' },
+        { id: 'd4', dia: '16', mesAno: 'Mar 2027', mes: 'Mar\u00E7o', semana: 'Ter\u00E7a', cidade: 'S\u00E3o Paulo', local: 'Est\u00E1dio MorumBIS' }
+      ],
+      tipos: [],
+      tiposValores: {},
+      categorias: [],
+      categoriasValores: {},
+      cupons: [],
+      vendedor: { nome: 'Vendedor', membroDesde: '', ticketeira: 'Ticketmaster', precoVendedorPago: 0, valorAnuncio: 0, taxaPct: 10 }
+    };
+  }
+
   /* ---------------- estado padrao ---------------- */
   function evento1() {
     return {
@@ -214,8 +245,8 @@
 
   function estadoPadrao() {
     return {
-      versao: 4,
-      migracao: 4,
+      versao: 5,
+      migracao: 5,
       usuario: { primeiroNome: '', nomeCompleto: '', cpf: '', email: '' },
       gateways: {
         mercadopago: { publicKey: '', accessToken: '' },
@@ -223,7 +254,7 @@
         asaas: { apiKey: '', sandbox: true },
         pagseguro: { link: '' }
       },
-      eventos: [evento1(), evento2(), evento3()]
+      eventos: [evento1(), evento2(), evento3(), evento4()]
     };
   }
 
@@ -272,6 +303,13 @@
       var temEv3 = s.eventos.some(function (e) { return e.slug === 'sandy-e-junior-nada-e-por-acaso'; });
       if (!temEv3) s.eventos.push(evento3());
       s.migracao = 3;
+      precisaSalvar = true;
+    }
+    // migracao: adiciona o evento U2 - Sao Paulo em estados salvos antes dele existir
+    if (!s.migracao || s.migracao < 5) {
+      var temEv4 = s.eventos.some(function (e) { return e.slug === 'u2-sao-paulo'; });
+      if (!temEv4) s.eventos.push(evento4());
+      s.migracao = 5;
       precisaSalvar = true;
     }
     // sane defaults
@@ -325,7 +363,7 @@
       });
       e.categoriasValores = cvLimpo;
     });
-    if (!s.migracao || s.migracao < 4) { s.migracao = 4; s.versao = 4; precisaSalvar = true; }
+    if (!s.migracao || s.migracao < 5) { s.migracao = 5; s.versao = 5; precisaSalvar = true; }
     if (precisaSalvar) {
       try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
     }
