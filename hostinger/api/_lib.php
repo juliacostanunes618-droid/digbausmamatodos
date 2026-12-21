@@ -306,6 +306,15 @@ function bt_mp($metodo, $caminho, $corpo = null, $idem = null)
     if (!is_array($j)) $j = array();
     if ($code >= 400) {
         $msg = isset($j['message']) && $j['message'] !== '' ? $j['message'] : ('Mercado Pago respondeu ' . $code);
+        if (!empty($j['cause']) && is_array($j['cause'])) {
+            $causas = array();
+            foreach ($j['cause'] as $c) {
+                if (!is_array($c)) continue;
+                if (!empty($c['description'])) $causas[] = $c['description'];
+                elseif (!empty($c['code'])) $causas[] = 'código ' . $c['code'];
+            }
+            if (count($causas) > 0) $msg .= ' (' . implode('; ', array_slice($causas, 0, 3)) . ')';
+        }
         $e = new BtErro($msg, $code);
         $e->statusHttp = $code;
         $e->detalhe = $j;
