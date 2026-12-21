@@ -1022,10 +1022,36 @@
       } else if (drow) { drow.parentNode.removeChild(drow); }
       var hl = document.querySelector('[class*=__highlightValue]');
       if (hl) hl.textContent = 'R$\u00A0' + fmtBRL(c.total);
+      atualizarParcelas();
       var btBilling = document.querySelector('#bt-billing .Modal-module__wu84_W__footer .Button-module__HC5zgW__content');
       if (btBilling) btBilling.textContent = 'Comprar agora \u00B7 R$\u00A0' + fmtBRL(c.total);
     }
+    /* parcelas (1x a 12x) calculadas sobre o total real da compra */
+    var selParcelas = document.getElementById('bt-cc-par');
+    function atualizarParcelas() {
+      if (!selParcelas) return;
+      var total = calc().total;
+      var atual = Number(selParcelas.value) || 1;
+      var html = '';
+      for (var n = 1; n <= 12; n++) {
+        html += '<option value="' + n + '">' + n + 'x de R\u00A0' + fmtBRL(total / n) + (n === 1 ? ' sem juros' : '') + '</option>';
+      }
+      selParcelas.innerHTML = html;
+      selParcelas.value = String(atual >= 1 && atual <= 12 ? atual : 1);
+    }
     renderValores();
+
+    /* formatacao do cartao (espaco a cada 4 digitos) e da validade (MM/AA) */
+    var inpCartao = document.getElementById('bt-cc-num');
+    if (inpCartao) inpCartao.addEventListener('input', function () {
+      var d = digits(this.value).slice(0, 19);
+      this.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+    });
+    var inpValidade = document.getElementById('bt-cc-exp');
+    if (inpValidade) inpValidade.addEventListener('input', function () {
+      var d = digits(this.value).slice(0, 4);
+      this.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+    });
 
     function rowCupom() { return document.querySelector('[class*=CouponRow-module__NdYTQW__row]'); }
     function setCupomRow() {
