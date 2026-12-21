@@ -409,6 +409,16 @@
     }
     return true;
   }
+  /* bandeira pelo numero do cartao (usada quando a consulta do Mercado Pago nao identifica) */
+  function bandeiraDoCartao(n) {
+    var c = digits(n);
+    if (/^(4011|4312|4389|4514|4576|5041|5066|5067|6277|6362|6363|6504|6505|6507|6509|6516|6550)/.test(c)) return 'elo';
+    if (/^4/.test(c)) return 'visa';
+    if (/^(5[1-5]|2[2-7])/.test(c)) return 'master';
+    if (/^3[47]/.test(c)) return 'amex';
+    if (/^(606282|3841)/.test(c)) return 'hipercard';
+    return '';
+  }
   function emailValido(s) {
     var e = String(s || '').trim();
     return /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(e) && !/\.local$/i.test(e);
@@ -1447,7 +1457,7 @@
         if (!tok) { alert('N\u00E3o foi poss\u00EDvel validar o cart\u00E3o. Confira os dados ou pague com Pix.'); return; }
         return apiPost('checkout', payloadCloud('cartao', {
           cartaoToken: tok.id, bin: num.slice(0, 6), parcelas: Number(elVal('bt-cc-par')) || 1,
-          paymentMethodId: (tok.payment_method && tok.payment_method.id) || '',
+          paymentMethodId: (tok.payment_method && tok.payment_method.id) || bandeiraDoCartao(num),
           cartaoFinal: num.slice(-4), cartaoNome: elVal('bt-cc-name')
         })).then(function (r) {
           var st = r.body && r.body.status;
