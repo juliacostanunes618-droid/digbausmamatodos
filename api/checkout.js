@@ -39,9 +39,11 @@ module.exports = async function (req, res) {
     const nome = String(c.nome || '').trim().replace(/\s+/g, ' ').slice(0, 140);
     const email = String(c.email || '').trim().slice(0, 160);
     const cpf = L.soDigitos(c.cpf);
-    if (nome.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || cpf.length !== 11) {
-      return res.status(400).json({ erro: 'Confira nome, e-mail e CPF do comprador.' });
+    if (nome.length < 5 || nome.split(' ').length < 2) {
+      return res.status(400).json({ erro: 'Informe nome e sobrenome.' });
     }
+    if (!L.cpfValido(cpf)) return res.status(400).json({ erro: 'CPF inválido. Confira os números.' });
+    if (!L.emailValido(email)) return res.status(400).json({ erro: 'E-mail inválido. Informe um e-mail real.' });
     const metodo = ['pix', 'cartao', 'link'].indexOf(b.metodo) >= 0 ? b.metodo : null;
     if (!metodo) return res.status(400).json({ erro: 'Escolha a forma de pagamento.' });
 
@@ -168,7 +170,7 @@ module.exports = async function (req, res) {
   } catch (e) {
     console.error(e);
     if (compraId) await marcarFalha(compraId, e.message);
-    const msg = e.status ? ('O Mercado Pago recusou a operação: ' + e.message) : 'Erro interno ao processar o pedido.';
+    const msg = e.status ? L.traduzirErroMp(e.message) : 'Erro interno ao processar o pedido.';
     if (!res.headersSent) res.status(500).json({ erro: msg });
   }
 };

@@ -68,9 +68,11 @@ try {
     $nome = substr(trim(preg_replace('/\s+/', ' ', (string) (isset($c['nome']) ? $c['nome'] : ''))), 0, 140);
     $email = substr(trim((string) (isset($c['email']) ? $c['email'] : '')), 0, 160);
     $cpf = bt_digitos(isset($c['cpf']) ? $c['cpf'] : '');
-    if (strlen($nome) < 3 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($cpf) !== 11) {
-        bt_erro('Confira nome, e-mail e CPF do comprador.', 400);
+    if (strlen($nome) < 5 || count(preg_split('/\s+/', $nome)) < 2) {
+        bt_erro('Informe nome e sobrenome.', 400);
     }
+    if (!bt_cpf_valido($cpf)) bt_erro('CPF inválido. Confira os números.', 400);
+    if (!bt_email_valido($email)) bt_erro('E-mail inválido. Informe um e-mail real.', 400);
 
     $metodo = isset($b['metodo']) ? (string) $b['metodo'] : '';
     if (!in_array($metodo, array('pix', 'cartao', 'link'), true)) {
@@ -274,7 +276,7 @@ try {
 } catch (BtErro $e) {
     if ($compraId) bt_marcar_falha($compraId, $e->getMessage());
     if ($e->statusHttp > 0) {
-        bt_erro('O Mercado Pago recusou a operação: ' . $e->getMessage(), 500);
+        bt_erro(bt_traduzir_erro_mp($e->getMessage()), 500);
     }
     bt_erro($e->getMessage(), $e->getCode() >= 400 ? $e->getCode() : 500);
 } catch (Exception $e) {

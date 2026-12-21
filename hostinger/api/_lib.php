@@ -208,6 +208,35 @@ function bt_digitos($s)
     return preg_replace('/\D+/', '', (string) $s);
 }
 
+function bt_cpf_valido($s)
+{
+    $c = bt_digitos($s);
+    if (strlen($c) !== 11 || preg_match('/^(\d)\1{10}$/', $c)) return false;
+    for ($t = 9; $t < 11; $t++) {
+        $soma = 0;
+        for ($i = 0; $i < $t; $i++) $soma += (int) $c[$i] * ($t + 1 - $i);
+        $dv = (($soma * 10) % 11) % 10;
+        if ($dv !== (int) $c[$t]) return false;
+    }
+    return true;
+}
+
+function bt_email_valido($s)
+{
+    $e = trim((string) $s);
+    return (bool) preg_match('/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/', $e) && !preg_match('/\.local$/i', $e);
+}
+
+/* mensagem amigavel para erros de pagamento vindos do Mercado Pago */
+function bt_traduzir_erro_mp($msg)
+{
+    $m = (string) $msg;
+    if (preg_match('/identification number/i', $m)) return 'CPF inválido. Confira os números e tente de novo.';
+    if (preg_match('/email/i', $m)) return 'E-mail inválido. Use um e-mail real, como seunome@gmail.com.';
+    if (preg_match('/first_name|last_name|name/i', $m)) return 'Nome inválido. Informe nome e sobrenome.';
+    return 'O Mercado Pago recusou a operação: ' . $m;
+}
+
 /* Quantidade de ingressos por pedido (1 a BT_MAX_INGRESSOS); ausente = 1 */
 function bt_quantidade($valor)
 {

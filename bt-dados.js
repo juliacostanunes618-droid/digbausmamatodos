@@ -397,6 +397,30 @@
     return div.innerHTML;
   }
   function digits(s) { return String(s || '').replace(/\D/g, ''); }
+  /* CPF com digitos verificadores; e-mail real (sem dominio .local usado em testes) */
+  function cpfValido(s) {
+    var c = digits(s);
+    if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+    for (var t = 9; t < 11; t++) {
+      var soma = 0;
+      for (var i = 0; i < t; i++) soma += Number(c.charAt(i)) * (t + 1 - i);
+      var dv = ((soma * 10) % 11) % 10;
+      if (dv !== Number(c.charAt(t))) return false;
+    }
+    return true;
+  }
+  function emailValido(s) {
+    var e = String(s || '').trim();
+    return /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(e) && !/\.local$/i.test(e);
+  }
+  /* mensagem amigavel para erros de pagamento vindos do Mercado Pago */
+  function traduzirErroPagamento(msg) {
+    var m = String(msg || '');
+    if (/identification number/i.test(m)) return 'CPF inv\u00E1lido. Confira os n\u00FAmeros e tente de novo.';
+    if (/email/i.test(m)) return 'E-mail inv\u00E1lido. Use um e-mail real, como seunome@gmail.com.';
+    if (/first_name|last_name|name/i.test(m)) return 'Nome inv\u00E1lido. Informe nome e sobrenome.';
+    return m;
+  }
   function saudacao() { var h = new Date().getHours(); return (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ' \uD83D\uDC4B'; }
   var MESES = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
   function dataCurta(d) {
@@ -1025,9 +1049,11 @@
 
     function elVal(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
     function emailComprador() {
+      var digitado = elVal('bt-email');
+      if (digitado) return digitado;
       var card = document.querySelector('[class*=ReceiverCard-module__h4aYQW__card]');
       if (card) { var e = card.querySelector('[class*=__empty]'); if (e && e.textContent.indexOf('@') > 0) return e.textContent.trim(); }
-      return D.usuario.email || 'comprador@buyticket.local';
+      return D.usuario.email || '';
     }
     function metodoSelecionado() {
       var row = document.querySelector('.PaymentMethodRow-module__0XnKkG__row[aria-pressed="true"]');
@@ -1440,25 +1466,36 @@
 
     /* ---- botao "Comprar agora" ---- */
     window.btFinish = function () {
-      var ok = true;
+      var erros = [];
       var elNome = document.getElementById('bt-bill-name');
-      if (elNome) {
-        elNome.classList.remove('bt-error');
-        if (elNome.value.trim().length < 3) { elNome.classList.add('bt-error'); ok = false; }
-      }
       var elCpf = document.getElementById('bt-bill-cpf');
-      if (elCpf) {
-        elCpf.classList.remove('bt-error');
-        if (digits(elCpf.value).length !== 11) { elCpf.classList.add('bt-error'); ok = false; }
+      var elEmail = document.getElementById('bt-email');
+      [elNome, elCpf, elEmail].forEach(function (e) { if (e) e.classList.remove('bt-error'); });
+      var nomeDigitado = (elNome ? elNome.value : (D.usuario.nomeCompleto || '')).trim();
+      if (nomeDigitado.length < 5 || nomeDigitado.split(/\s+/).length < 2) {
+        if (elNome) elNome.classList.add('bt-error');
+        erros.push('Informe nome e sobrenome.');
       }
+      var cpfDigitado = elCpf ? elCpf.value : (D.usuario.cpf || '');
+      if (!cpfValido(cpfDigitado)) {
+        if (elCpf) elCpf.classList.add('bt-error');
+        erros.push('CPF inv\u00E1lido. Confira os n\u00FAmeros.');
+      }
+      var emailDigitado = elEmail ? elEmail.value.trim() : emailComprador();
+      if (!emailValido(emailDigitado)) {
+        if (elEmail) elEmail.classList.add('bt-error');
+        erros.push('E-mail inv\u00E1lido. Informe um e-mail real (ex.: seunome@gmail.com).');
+      }
+      var enderecoOk = true;
       ['bt-bill-zip', 'bt-bill-street', 'bt-bill-num', 'bt-bill-district', 'bt-bill-city'].forEach(function (id) {
         var e = document.getElementById(id); if (!e) return;
         e.classList.remove('bt-error');
-        if (!e.value.trim()) { e.classList.add('bt-error'); ok = false; }
+        if (!e.value.trim()) { e.classList.add('bt-error'); enderecoOk = false; }
       });
       var uf = document.getElementById('bt-bill-uf');
-      if (uf) { uf.classList.remove('bt-error'); if (!uf.value) { uf.classList.add('bt-error'); ok = false; } }
-      if (!ok) return;
+      if (uf) { uf.classList.remove('bt-error'); if (!uf.value) { uf.classList.add('bt-error'); enderecoOk = false; } }
+      if (!enderecoOk) erros.push('Preencha o endere\u00E7o de cobran\u00E7a (CEP, rua, n\u00FAmero, bairro, cidade e UF).');
+      if (erros.length) { alert(erros.join('\n')); return; }
 
       var total = calc().total;
       if (!(total > 0)) { alert('Este tipo de ingresso est\u00E1 indispon\u00EDvel no momento. Escolha outro tipo de ingresso.'); return; }
