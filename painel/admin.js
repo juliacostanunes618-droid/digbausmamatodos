@@ -274,7 +274,7 @@
       if (novo) {
         var e = D.clone(campos);
         e.id = D.gerarId('ev');
-        e.datas = []; e.tipos = ['Inteira', 'Meia-entrada']; e.categorias = ['Inteira', 'VIP']; e.cupons = [];
+        e.datas = []; e.tipos = ['Inteira', 'Meia-entrada']; e.tiposValores = {}; e.categorias = ['Inteira', 'VIP']; e.cupons = [];
         e.vendedor = { nome: 'Vendedor', membroDesde: '', ticketeira: campos.ticketeira, precoVendedorPago: 0, valorAnuncio: 0, taxaPct: 10 };
         ST.eventos.push(e); evSelId = e.id;
         commit(); fecharModal(); toast('Evento criado! Adicione as datas e os ingressos.');
@@ -360,34 +360,91 @@
   function renderIngressos() {
     var ev = evAtual();
     $('#content').innerHTML =
+      '<div class="card"><div class="card-head"><div><h3>Tipos de ingresso e valores</h3><p class="hint">Defina o valor e a taxa de serviço (em R$) de cada tipo de ingresso do evento <strong>' + D.esc(ev.nome) + '</strong>. Na página de seleção o cliente vê “R$ valor + R$ taxa taxa e tributos = R$ total”. Tipo com valor R$ 0,00 aparece como <strong>Indisponível</strong>.</p></div>' +
+      '<div class="head-actions"><button class="btn btn-primary btn-sm" id="tp-salvar">Salvar valores</button></div></div><div class="card-body">' +
+        '<div class="tp-grid tp-head"><span>Tipo de ingresso</span><span>Valor (R$)</span><span>Taxa e tributos (R$)</span><span>Total</span><span></span></div>' +
+        '<div id="tp-rows"></div>' +
+        '<div class="add-row"><input class="input" id="tp-novo" placeholder="Ex.: Camarote, Pista Premium…"><button class="btn btn-primary btn-sm" id="tp-add">Adicionar</button></div>' +
+        '<p class="hint" style="margin-top:10px">A taxa é somada ao valor para formar o total (ex.: R$ 354,00 + R$ 35,00 = R$ 389,00). Depois de editar os valores, clique em <strong>Salvar valores</strong>. Eventos sem valor próprio por tipo usam o valor do anúncio + taxa de serviço da aba Checkout.</p>' +
+      '</div></div>' +
       '<div class="grid-2">' +
-        '<div class="card"><div class="card-head"><div><h3>Tipos de ingresso</h3><p class="hint">Opções do campo <strong>Tipo de Ingresso</strong> na página de seleção.</p></div></div><div class="card-body">' +
-          '<div class="chips" id="tp-chips"></div>' +
-          '<div class="add-row"><input class="input" id="tp-novo" placeholder="Ex.: Camarote, Pista Premium…"><button class="btn btn-primary btn-sm" id="tp-add">Adicionar</button></div>' +
-        '</div></div>' +
         '<div class="card"><div class="card-head"><div><h3>Categorias</h3><p class="hint">Opções do campo <strong>Categoria</strong> na página de seleção.</p></div></div><div class="card-body">' +
           '<div class="chips" id="ct-chips"></div>' +
           '<div class="add-row"><input class="input" id="ct-novo" placeholder="Ex.: Inteira, Meia-entrada, VIP…"><button class="btn btn-primary btn-sm" id="ct-add">Adicionar</button></div>' +
         '</div></div>' +
-      '</div>' +
-      '<div class="card"><div class="card-head"><div><h3>Como funciona</h3></div></div><div class="card-body"><p class="hint">Na página do evento o cliente escolhe um <strong>Tipo</strong> e uma <strong>Categoria</strong>; o botão <strong>Comprar</strong> só é liberado depois que os dois forem escolhidos. Na Sacola (checkout) ele também escolhe a <strong>quantidade de ingressos</strong> (de 1 a 10) e o valor total é multiplicado por ela. As opções adicionadas aqui ficam disponíveis na hora para o evento <strong>' + D.esc(ev.nome) + '</strong>.</p></div></div>';
+        '<div class="card"><div class="card-head"><div><h3>Como funciona</h3></div></div><div class="card-body"><p class="hint">Na página do evento o cliente escolhe um <strong>Tipo</strong> (cada um com seu valor e taxa) e uma <strong>Categoria</strong>; o botão <strong>Comprar</strong> mostra o total do tipo escolhido e só é liberado depois que os dois forem preenchidos. Na Sacola (checkout) ele também escolhe a <strong>quantidade de ingressos</strong> (de 1 a 10) e o valor do tipo escolhido é multiplicado por ela. As opções adicionadas aqui ficam disponíveis na hora para o evento <strong>' + D.esc(ev.nome) + '</strong>.</p></div></div>' +
+      '</div>';
 
-    function chips(campo, elChips) {
-      var arr = ev[campo];
-      $(elChips).innerHTML = arr.length ? arr.map(function (v, i) { return '<span class="chip">' + D.esc(v) + '<button data-action="chip-del" data-campo="' + campo + '" data-i="' + i + '" title="Remover">✕</button></span>'; }).join('') : '<span class="hint">Nenhum item cadastrado.</span>';
+    function chipsCats() {
+      var arr = ev.categorias;
+      $('#ct-chips').innerHTML = arr.length ? arr.map(function (v, i) { return '<span class="chip">' + D.esc(v) + '<button data-action="chip-del" data-campo="categorias" data-i="' + i + '" title="Remover">✕</button></span>'; }).join('') : '<span class="hint">Nenhum item cadastrado.</span>';
     }
-    function atual() { chips('tipos', '#tp-chips'); chips('categorias', '#ct-chips'); }
-    atual();
-    function add(campo, inputId) {
-      var inp = $('#' + inputId); var v = inp.value.trim();
+    function round2(v) { return Math.round(Number(v || 0) * 100) / 100; }
+    function taxaPadrao(p) { return p.porTipo ? round2(p.taxa) : round2(p.valor * p.taxaPct / 100); }
+    function tiposRows() {
+      var arr = ev.tipos || [];
+      if (!arr.length) { $('#tp-rows').innerHTML = '<div class="empty"><strong>Nenhum tipo cadastrado</strong>Adicione um tipo de ingresso abaixo.</div>'; return; }
+      $('#tp-rows').innerHTML = arr.map(function (t, i) {
+        var p = D.valorDoTipo(ev, t);
+        var taxa = taxaPadrao(p);
+        return '<div class="tp-grid tp-row" data-i="' + i + '">' +
+          '<span class="tp-name">' + D.esc(t) + '</span>' +
+          '<input class="input" data-tf="valor" type="number" step="0.01" min="0" value="' + round2(p.valor) + '" aria-label="Valor de ' + D.esc(t) + '">' +
+          '<input class="input" data-tf="taxa" type="number" step="0.01" min="0" value="' + taxa + '" aria-label="Taxa de ' + D.esc(t) + '">' +
+          '<span class="tp-total">' + (p.valor > 0 ? 'R$ ' + D.fmtBRL(p.valor + taxa) : 'Indisponível') + '</span>' +
+          '<button class="icon-btn danger" data-action="chip-del" data-campo="tipos" data-i="' + i + '" title="Remover tipo">✕</button>' +
+        '</div>';
+      }).join('');
+    }
+    function lerTipos() {
+      var tv = {};
+      $$('#tp-rows .tp-row').forEach(function (row) {
+        var i = Number(row.getAttribute('data-i'));
+        var t = ev.tipos[i]; if (t == null) return;
+        var vi = row.querySelector('[data-tf="valor"]'), ti = row.querySelector('[data-tf="taxa"]');
+        var valor = Number(String(vi ? vi.value : '').replace(',', '.'));
+        var taxa = Number(String(ti ? ti.value : '').replace(',', '.'));
+        if (isNaN(valor) || valor < 0) valor = 0;
+        if (isNaN(taxa) || taxa < 0) taxa = 0;
+        tv[t] = { valor: round2(valor), taxa: round2(taxa) };
+      });
+      ev.tiposValores = tv;
+      return tv;
+    }
+    tiposRows(); chipsCats();
+
+    $('#tp-rows').addEventListener('input', function (e) {
+      var inp = e.target.closest('input[data-tf]'); if (!inp) return;
+      var row = inp.closest('.tp-row'); if (!row) return;
+      var vi = Number(row.querySelector('[data-tf="valor"]').value) || 0;
+      var ti = Number(row.querySelector('[data-tf="taxa"]').value) || 0;
+      var tot = row.querySelector('.tp-total');
+      if (tot) tot.textContent = vi > 0 ? 'R$ ' + D.fmtBRL(vi + ti) : 'Indisponível';
+    });
+    $('#tp-salvar').addEventListener('click', function () {
+      lerTipos(); commit(); tiposRows(); toast('Valores dos tipos de ingresso salvos!');
+    });
+    function addTipo() {
+      var inp = $('#tp-novo'); var v = inp.value.trim();
       if (!v) { toast('Digite um nome antes de adicionar.', 'warn'); return; }
-      if (ev[campo].indexOf(v) >= 0) { toast('Esse item já existe.', 'warn'); return; }
-      ev[campo].push(v); commit(); inp.value = ''; atual(); toast('Item adicionado!');
+      if (ev.tipos.indexOf(v) >= 0) { toast('Esse tipo já existe.', 'warn'); return; }
+      lerTipos();
+      var base = Number(ev.vendedor && ev.vendedor.valorAnuncio) || 0;
+      var pct = Number(ev.vendedor && ev.vendedor.taxaPct) || 0;
+      ev.tipos.push(v);
+      ev.tiposValores[v] = { valor: round2(base), taxa: round2(base * pct / 100) };
+      commit(); inp.value = ''; tiposRows(); toast('Tipo adicionado! Ajuste o valor e a taxa e clique em Salvar valores.');
     }
-    $('#tp-add').addEventListener('click', function () { add('tipos', 'tp-novo'); });
-    $('#ct-add').addEventListener('click', function () { add('categorias', 'ct-novo'); });
-    $('#tp-novo').addEventListener('keydown', function (e) { if (e.key === 'Enter') add('tipos', 'tp-novo'); });
-    $('#ct-novo').addEventListener('keydown', function (e) { if (e.key === 'Enter') add('categorias', 'ct-novo'); });
+    function addCat() {
+      var inp = $('#ct-novo'); var v = inp.value.trim();
+      if (!v) { toast('Digite um nome antes de adicionar.', 'warn'); return; }
+      if (ev.categorias.indexOf(v) >= 0) { toast('Esse item já existe.', 'warn'); return; }
+      ev.categorias.push(v); commit(); inp.value = ''; chipsCats(); toast('Categoria adicionada!');
+    }
+    $('#tp-add').addEventListener('click', addTipo);
+    $('#ct-add').addEventListener('click', addCat);
+    $('#tp-novo').addEventListener('keydown', function (e) { if (e.key === 'Enter') addTipo(); });
+    $('#ct-novo').addEventListener('keydown', function (e) { if (e.key === 'Enter') addCat(); });
   }
 
   /* ============ CHECKOUT E VENDEDOR ============ */
@@ -402,9 +459,10 @@
           '</div>' +
           '<div class="row-3">' +
             '<div class="field"><label for="co-preco">Preço pago pelo vendedor (R$)</label><input class="input" id="co-preco" type="number" step="0.01" min="0" value="' + Number(v.precoVendedorPago || 0) + '"></div>' +
-            '<div class="field"><label for="co-valor">Valor do anúncio (R$)</label><input class="input" id="co-valor" type="number" step="0.01" min="0" value="' + Number(v.valorAnuncio || 0) + '"></div>' +
-            '<div class="field"><label for="co-taxa">Taxa de serviço (%)</label><input class="input" id="co-taxa" type="number" step="0.1" min="0" value="' + Number(v.taxaPct || 0) + '"></div>' +
+            '<div class="field"><label for="co-valor">Valor padrão do ingresso (R$)</label><input class="input" id="co-valor" type="number" step="0.01" min="0" value="' + Number(v.valorAnuncio || 0) + '"></div>' +
+            '<div class="field"><label for="co-taxa">Taxa padrão (%)</label><input class="input" id="co-taxa" type="number" step="0.1" min="0" value="' + Number(v.taxaPct || 0) + '"></div>' +
           '</div>' +
+          '<p class="hint" style="margin:-4px 0 14px">O valor e a taxa padrão são usados nos tipos de ingresso que ainda não têm valor próprio. Para definir valor e taxa em R$ de cada tipo (ex.: Cadeira Inferior, Pista, Pista Premium), use a aba <strong>Ingressos</strong>.</p>' +
           '<div class="field"><label for="co-tick">Ticketeira do evento</label><input class="input" id="co-tick" value="' + D.esc(ev.ticketeira || '') + '" placeholder="Ingresse"></div>' +
           '<div class="form-actions"><button class="btn btn-primary" id="co-salvar">Salvar alterações</button></div>' +
         '</div></div>' +
@@ -415,14 +473,25 @@
       '<div class="card"><div class="card-head"><div><h3>Cupons de desconto</h3><p class="hint">Cupons aceitos no checkout deste evento. O desconto é aplicado sobre o valor dos ingressos do pedido (já multiplicado pela quantidade).</p></div><div class="head-actions"><button class="btn btn-ghost btn-sm" id="cu-add">+ Adicionar cupom</button><button class="btn btn-primary btn-sm" id="cu-salvar">Salvar cupons</button></div></div><div class="card-body"><div id="cu-rows"></div></div></div>';
 
     function prev() {
-      var base = Number($('#co-valor').value) || 0, taxa = base * (Number($('#co-taxa').value) || 0) / 100;
-      var total = base + taxa;
-      $('#co-prev').innerHTML =
-        '<div class="pv-row"><span>Ingresso</span><span class="v">R$ ' + D.fmtBRL(base) + '</span></div>' +
-        '<div class="pv-row"><span>Taxa de serviço (' + (Number($('#co-taxa').value) || 0) + '%)</span><span class="v">R$ ' + D.fmtBRL(taxa) + '</span></div>' +
+      var base = Number($('#co-valor').value) || 0, pct = Number($('#co-taxa').value) || 0;
+      var taxaPadrao = Math.round(base * pct) / 100;
+      var temTipos = (ev.tipos || []).length > 0 && Object.keys(ev.tiposValores || {}).length > 0;
+      var html = '';
+      if (temTipos) {
+        ev.tipos.forEach(function (t) {
+          var p = D.valorDoTipo(ev, t);
+          var taxa = p.porTipo ? p.taxa : base * pct / 100;
+          var total = p.valor + taxa;
+          html += '<div class="pv-row"><span>' + D.esc(t) + '</span><span class="v">' + (total > 0 ? 'R$ ' + D.fmtBRL(p.valor) + ' + R$ ' + D.fmtBRL(taxa) + ' = R$ ' + D.fmtBRL(total) : 'Indisponível') + '</span></div>';
+        });
+      } else {
+        html += '<div class="pv-row"><span>Ingresso</span><span class="v">R$ ' + D.fmtBRL(base) + '</span></div>' +
+          '<div class="pv-row"><span>Taxa de serviço (' + pct + '%)</span><span class="v">R$ ' + D.fmtBRL(taxaPadrao) + '</span></div>' +
+          '<div class="pv-row total"><span>Valor total</span><span class="v">R$ ' + D.fmtBRL(base + taxaPadrao) + '</span></div>';
+      }
+      $('#co-prev').innerHTML = html +
         '<div class="pv-row"><span>Faixa de aviso do vendedor</span><span class="v">R$ ' + D.fmtBRL(Number($('#co-preco').value) || 0) + '</span></div>' +
-        '<div class="pv-row total"><span>Valor total</span><span class="v">R$ ' + D.fmtBRL(total) + '</span></div>' +
-        '<div class="pv-note">Prévia baseada em 1 ingresso, no valor do anúncio e na taxa de serviço. No checkout o cliente pode escolher de 1 a 10 ingressos (os valores são multiplicados pela quantidade) e aplicar cupons.</div>';
+        '<div class="pv-note">' + (temTipos ? 'Prévia dos valores definidos por tipo de ingresso (aba Ingressos).' : 'Prévia baseada em 1 ingresso, no valor do anúncio e na taxa de serviço.') + ' No checkout o cliente pode escolher de 1 a 10 ingressos (os valores são multiplicados pela quantidade) e aplicar cupons.</div>';
     }
     ['#co-valor', '#co-taxa', '#co-preco'].forEach(function (id) { $(id).addEventListener('input', prev); });
     prev();
@@ -690,8 +759,11 @@
       var ev1 = evAtual(); ev1.datas.splice(Number(t.getAttribute('data-i')), 1); commit(); render(); return;
     }
     if (a === 'chip-del') {
-      var ev2 = evAtual(), campo = t.getAttribute('data-campo');
-      ev2[campo].splice(Number(t.getAttribute('data-i')), 1); commit(); render(); return;
+      var ev2 = evAtual(), campo = t.getAttribute('data-campo'), ci = Number(t.getAttribute('data-i'));
+      var nome = ev2[campo][ci];
+      ev2[campo].splice(ci, 1);
+      if (campo === 'tipos' && ev2.tiposValores) delete ev2.tiposValores[nome];
+      commit(); render(); return;
     }
     if (a === 'cu-del') {
       var ev3 = evAtual(); ev3.cupons.splice(Number(t.getAttribute('data-i')), 1); commit(); render(); return;

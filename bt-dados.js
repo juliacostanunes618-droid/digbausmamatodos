@@ -89,6 +89,8 @@
 
   var DESCRICAO_EV2 = '<p>\uD83C\uDFA4 <strong>Luan Santana – Registro Histórico #2</strong></p><p>Prepare-se para o espetáculo Registro Histórico #2, uma celebração imperdível da carreira de Luan Santana. O cantor apresenta hits que marcaram sua trajetória e dominam as paradas de sucesso. A turnê passará por Rio De Janeiro - RJ, Porto Alegre - RS, Fortaleza - CE, Salvador - BA, São José Do Rio Preto - SP, Ribeirão Preto - SP, Cariacica - ES e João Pessoa - PB.</p><p>\uD83D\uDD34 <strong>Acesso E Transferência:</strong> <a href="https://ajuda.buyticketbrasil.com/hc/pt-br/articles/35662914387220-Transfer%C3%AAncia-de-ingressos-Como-funciona-em-cada-ticketeira-plataforma" target="_blank" rel="noopener noreferrer"><strong>Clique aqui e confira como transferir ou receber seu ingresso.</strong></a></p><p>\u26A0\uFE0F <strong>Restrições:</strong> O local do evento possui algumas restrições. Por gentileza, verifique no link oficial, antes de comparecer ao evento</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket é um marketplace secundário, não definimos o valor de nenhum ingresso. Os preços são estabelecidos pelos vendedores com base na oferta, demanda e localização do assento. Sempre exibimos a opção mais barata disponível primeiro.</p>';
 
+  var DESCRICAO_EV3 = '<p>\uD83C\uDFB5 <strong>Sandy E Junior: Nada \u00C9 Por Acaso</strong><br><strong>Hor\u00E1rio:</strong> Abertura dos port\u00F5es \u00E0s 16h00 e in\u00EDcio dos shows \u00E0s 19h30.</p><p>Vinte anos ap\u00F3s o an\u00FAncio do fim da dupla, Sandy e Junior voltam a dividir o palco em S\u00E3o Paulo (SP) com a resid\u00EAncia art\u00EDstica "Nada \u00C9 Por Acaso", celebrando d\u00E9cadas de sucessos e a conex\u00E3o afetiva constru\u00EDda com diferentes gera\u00E7\u00F5es de f\u00E3s. O espet\u00E1culo acontece no Nubank Parque e no MorumBIS.</p><p>\uD83D\uDD34 <strong>Acesso E Transfer\u00EAncia:</strong> Ticketmaster: Ingresso digital entregue via app Quentro (Android e iOS). Transfer\u00EAncias habilitadas entre 30 e 7 dias antes do show, conforme pol\u00EDtica da Ticketmaster Brasil. QR Code din\u00E2mico - atualiza constantemente por seguran\u00E7a. Prints n\u00E3o s\u00E3o aceitos na entrada - o ingresso precisa ser apresentado diretamente pelo aplicativo.</p><p>\uD83D\uDCCD <strong>Assentos Marcados:</strong> Esse evento possui lugares numerados. Dessa forma n\u00E3o \u00E9 poss\u00EDvel adquirir lugares juntos. Voc\u00EA s\u00F3 saber\u00E1 o local exato, atrav\u00E9s do chat com o vendedor.</p><p>\uD83D\uDCB0 <strong>Sobre Os Valores:</strong> A BuyTicket \u00E9 um marketplace secund\u00E1rio, n\u00E3o definimos o valor de nenhum ingresso. Os pre\u00E7os s\u00E3o estabelecidos pelos vendedores com base na oferta, demanda e localiza\u00E7\u00E3o do assento. Sempre exibimos a op\u00E7\u00E3o mais barata dispon\u00EDvel primeiro.</p>';
+
   /* ---------------- estado padrao ---------------- */
   function evento1() {
     return {
@@ -141,10 +143,67 @@
     };
   }
 
+  function evento3() {
+    return {
+      id: 'ev-3',
+      slug: 'sandy-e-junior-nada-e-por-acaso',
+      nome: 'Sandy E Junior: Nada É Por Acaso',
+      cidade: 'São Paulo',
+      local: 'Nubank Parque e MorumBIS',
+      imagem: BASE + 'eventos/sandy-e-junior-nada-e-por-acaso/flyer.jpg',
+      poster: BASE + 'eventos/sandy-e-junior-nada-e-por-acaso/flyer.jpg',
+      ticketeira: 'Ticketmaster',
+      tags: ['Destaque', 'Residência'],
+      descricaoHtml: DESCRICAO_EV3,
+      gateway: 'mercadopago',
+      linkPagamento: '',
+      legacyFolder: 'sandy-e-junior-nada-e-por-acaso',
+      legacySessions: {
+        d1: '567822e0-2763-45b3-a242-b6e57bd22c1a',
+        d2: '5c5e7ae2-ce41-44c6-ad32-1410a1ccf129',
+        d3: '23f06193-8be4-47b0-8b1d-477081e70ca2',
+        d4: 'a8651c49-6544-41da-9544-d51f55449588',
+        d5: '21650c39-eb2d-4a66-9b0f-16ee60e98aea',
+        d6: '8eab1aa1-ddeb-4691-96b8-086632fd1ddb',
+        d7: 'e88a5a67-2475-4ac7-972f-3f78591612cc',
+        d8: 'b6232356-18a6-40f9-b36c-03eded51cf2d',
+        d9: '0bef06f8-e266-441e-bade-349a19cf374c',
+        d10: 'c852b3b4-c682-468a-81bc-47acd6c2f8b3',
+        d11: '020a52af-58fd-49a3-a2c3-adca3dabcce9',
+        d12: '5d09e969-ef7d-42de-99cb-5e6f7dcd4e07'
+      },
+      datas: [
+        { id: 'd1', dia: '01', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Quinta', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd2', dia: '03', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Sábado', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd3', dia: '09', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Sexta', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd4', dia: '11', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Domingo', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd5', dia: '23', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Sexta', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd6', dia: '25', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Domingo', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd7', dia: '29', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Quinta', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd8', dia: '31', mesAno: 'Jul 2027', mes: 'Julho', semana: 'Sábado', cidade: 'São Paulo', local: 'Nubank Parque' },
+        { id: 'd9', dia: '24', mesAno: 'Set 2027', mes: 'Setembro', semana: 'Sexta', cidade: 'São Paulo', local: 'MorumBIS' },
+        { id: 'd10', dia: '26', mesAno: 'Set 2027', mes: 'Setembro', semana: 'Domingo', cidade: 'São Paulo', local: 'MorumBIS' },
+        { id: 'd11', dia: '30', mesAno: 'Set 2027', mes: 'Setembro', semana: 'Quinta', cidade: 'São Paulo', local: 'MorumBIS' },
+        { id: 'd12', dia: '02', mesAno: 'Out 2027', mes: 'Outubro', semana: 'Sábado', cidade: 'São Paulo', local: 'MorumBIS' }
+      ],
+      tipos: ['Cadeira Inferior', 'Cadeira Superior', 'Pacote Open Bar', 'Pista', 'Pista Premium'],
+      tiposValores: {
+        'Cadeira Inferior': { valor: 354, taxa: 35 },
+        'Cadeira Superior': { valor: 175, taxa: 18 },
+        'Pacote Open Bar': { valor: 0, taxa: 0 },
+        'Pista': { valor: 290, taxa: 29 },
+        'Pista Premium': { valor: 1099.99, taxa: 110.01 }
+      },
+      categorias: ['Inteira', 'Meia-entrada'],
+      cupons: [],
+      vendedor: { nome: 'Carlos M.', membroDesde: 'dez/2026', ticketeira: 'Ticketmaster', precoVendedorPago: 1000, valorAnuncio: 290, taxaPct: 10 }
+    };
+  }
+
   function estadoPadrao() {
     return {
-      versao: 2,
-      migracao: 2,
+      versao: 3,
+      migracao: 3,
       usuario: { primeiroNome: 'Marileide Cordeiro', nomeCompleto: 'MARILEIDE CORDEIRO DA SILVA', cpf: '027.251.116-17', email: '' },
       gateways: {
         mercadopago: { publicKey: '', accessToken: '' },
@@ -152,7 +211,7 @@
         asaas: { apiKey: '', sandbox: true },
         pagseguro: { link: '' }
       },
-      eventos: [evento1(), evento2()]
+      eventos: [evento1(), evento2(), evento3()]
     };
   }
 
@@ -181,6 +240,12 @@
       if (!temEv2) s.eventos.push(evento2());
       s.migracao = 2;
     }
+    // migracao: adiciona o evento Sandy & Junior em estados salvos antes dele existir
+    if (!s.migracao || s.migracao < 3) {
+      var temEv3 = s.eventos.some(function (e) { return e.slug === 'sandy-e-junior-nada-e-por-acaso'; });
+      if (!temEv3) s.eventos.push(evento3());
+      s.migracao = 3;
+    }
     // sane defaults
     var def = estadoPadrao();
     for (var g in def.gateways) if (!s.gateways[g]) s.gateways[g] = def.gateways[g];
@@ -196,6 +261,14 @@
       if (!Array.isArray(e.tags)) e.tags = [];
       if (!e.vendedor) e.vendedor = clone(def.eventos[0].vendedor);
       if (!e.gateway) e.gateway = 'mercadopago';
+      /* valores por tipo de ingresso: mantem apenas tipos existentes e valores numericos >= 0 */
+      var tvOrig = (e.tiposValores && typeof e.tiposValores === 'object' && !Array.isArray(e.tiposValores)) ? e.tiposValores : {};
+      var tvLimpo = {};
+      e.tipos.forEach(function (t) {
+        var x = tvOrig[t];
+        if (x && typeof x === 'object') tvLimpo[t] = { valor: Math.max(0, Number(x.valor) || 0), taxa: Math.max(0, Number(x.taxa) || 0) };
+      });
+      e.tiposValores = tvLimpo;
     });
     return s;
   }
@@ -305,9 +378,20 @@
     if (id) for (var i = 0; i < ev.datas.length; i++) if (ev.datas[i].id === id) return ev.datas[i];
     return ev.datas[0];
   }
-  function precoTotal(ev) {
-    var v = ev.vendedor || {};
-    return Number(v.valorAnuncio || 0) + Number(v.valorAnuncio || 0) * Number(v.taxaPct || 0) / 100;
+  /* valor (sem taxa) e taxa de servico em R$ de um tipo de ingresso; sem valor proprio usa o valor do anuncio + taxa % */
+  function valorDoTipo(ev, tipo) {
+    var tv = (ev && ev.tiposValores && typeof ev.tiposValores === 'object' && !Array.isArray(ev.tiposValores)) ? ev.tiposValores[tipo] : null;
+    if (tv && typeof tv === 'object') {
+      return { valor: Math.max(0, Number(tv.valor) || 0), taxa: Math.max(0, Number(tv.taxa) || 0), taxaPct: 0, porTipo: true };
+    }
+    var v = (ev && ev.vendedor) || {};
+    var base = Math.max(0, Number(v.valorAnuncio) || 0);
+    return { valor: base, taxa: 0, taxaPct: Number(v.taxaPct) || 0, porTipo: false };
+  }
+  function taxaDoTipo(p) { return p.porTipo ? round2(p.taxa) : round2(p.valor * p.taxaPct / 100); }
+  function precoTotal(ev, tipo) {
+    var p = valorDoTipo(ev, tipo || (ev.tipos && ev.tipos[0]));
+    return round2(p.valor + taxaDoTipo(p));
   }
 
   /* ---------------- comum a todas as paginas ---------------- */
@@ -437,43 +521,155 @@
     var rich = document.querySelector('.RichText-module__xX03kq__richText');
     if (rich) rich.innerHTML = sanitizarHtml(ev.descricaoHtml || '');
 
-    // selects de tipo e categoria
+    // combos de tipo e categoria (dropdown customizado, igual ao site real)
     var boxes = document.querySelectorAll('[class*=ComboBox-module__G8Hy4G__box]');
-    var selTipo = null, selCat = null;
-    Array.prototype.forEach.call(boxes, function (box, i) {
-      var input = box.querySelector('input');
-      if (!input) return;
-      var sel = document.createElement('select');
-      sel.className = 'ComboBox-module__G8Hy4G__input';
-      sel.style.cursor = 'pointer';
-      var opt0 = document.createElement('option');
-      opt0.value = ''; opt0.textContent = input.placeholder || 'Selecione';
-      sel.appendChild(opt0);
-      (i === 0 ? ev.tipos : ev.categorias).forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
-      if (i === 0) { sel.id = 'bt-sel-tipo'; selTipo = sel; } else { sel.id = 'bt-sel-cat'; selCat = sel; }
-      sel.addEventListener('change', atualizarBotao);
-      box.replaceChild(sel, input);
-      var chev = box.querySelector('button');
-      if (chev) chev.style.display = 'none';
-    });
-
     var btnComprar = document.querySelector('.PriceActionButton-module__Vt_NBa__primary');
     var btnVender = document.querySelector('.PriceActionButton-module__Vt_NBa__dark');
+    var precoEl = btnComprar ? btnComprar.querySelector('.PriceActionButton-module__Vt_NBa__price') : null;
+    var selTipo = '', selCat = '';
+
+    var tipoOpts = (ev.tipos || []).map(function (t) {
+      var p = valorDoTipo(ev, t);
+      var taxa = taxaDoTipo(p);
+      var total = round2(p.valor + taxa);
+      return { valor: t, label: t, preco: p.valor, taxa: taxa, total: total, disponivel: p.valor > 0 && total > 0 };
+    });
+    var catOpts = (ev.categorias || []).map(function (t) { return { valor: t, label: t, disponivel: true }; });
+
+    function criarCombo(box, opts, kind, aoSelecionar) {
+      if (!box) return null;
+      var input = box.querySelector('input');
+      if (!input) return null;
+      var chev = box.querySelector('button');
+      var field = (box.closest && box.closest('.ComboBox-module__G8Hy4G__field')) || box.parentNode;
+      var panel = document.createElement('div');
+      panel.className = 'ComboBox-module__G8Hy4G__panel';
+      panel.style.display = 'none';
+      var list = document.createElement('ul');
+      list.className = 'ComboBox-module__G8Hy4G__list';
+      list.setAttribute('role', 'listbox');
+      panel.appendChild(list);
+      field.appendChild(panel);
+      var selecionado = '';
+      function fechar() {
+        panel.style.display = 'none';
+        box.classList.remove('ComboBox-module__G8Hy4G__boxOpen');
+        input.setAttribute('aria-expanded', 'false');
+      }
+      function abrir() {
+        if (input.disabled) return;
+        Array.prototype.forEach.call(document.querySelectorAll('.ComboBox-module__G8Hy4G__panel'), function (p) { if (p !== panel) p.style.display = 'none'; });
+        Array.prototype.forEach.call(document.querySelectorAll('.ComboBox-module__G8Hy4G__boxOpen'), function (b) { if (b !== box) b.classList.remove('ComboBox-module__G8Hy4G__boxOpen'); });
+        panel.style.display = 'block';
+        box.classList.add('ComboBox-module__G8Hy4G__boxOpen');
+        input.setAttribute('aria-expanded', 'true');
+      }
+      function alternar() { if (panel.style.display === 'none') abrir(); else fechar(); }
+      if (!opts.length) {
+        var emp = document.createElement('p');
+        emp.className = 'ComboBox-module__G8Hy4G__empty';
+        emp.textContent = 'Nenhuma op\u00E7\u00E3o dispon\u00EDvel.';
+        list.appendChild(emp);
+      }
+      opts.forEach(function (o) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ComboBox-module__G8Hy4G__option' + (o.valor === selecionado ? ' ComboBox-module__G8Hy4G__optionActive' : '');
+        b.setAttribute('role', 'option');
+        b.setAttribute('data-valor', o.valor);
+        if (o.disponivel === false) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+        var txt = document.createElement('span');
+        txt.className = 'ComboBox-module__G8Hy4G__optionText';
+        var lab = document.createElement('span');
+        lab.className = 'ComboBox-module__G8Hy4G__optionLabel' + (kind === 'tipo' ? ' ComboBox-module__G8Hy4G__optionLabelStrong' : '');
+        lab.textContent = o.label;
+        txt.appendChild(lab);
+        if (kind === 'tipo') {
+          var desc = document.createElement('span');
+          desc.className = 'ComboBox-module__G8Hy4G__description';
+          desc.appendChild(document.createTextNode('R$\u00A0' + fmtBRL(o.preco) + ' '));
+          var det = document.createElement('span');
+          det.className = 'ComboBox-module__G8Hy4G__descriptionDetail';
+          det.textContent = '+ R$\u00A0' + fmtBRL(o.taxa) + ' taxa e tributos';
+          desc.appendChild(det);
+          txt.appendChild(desc);
+        }
+        b.appendChild(txt);
+        if (kind === 'tipo') {
+          var hint = document.createElement('span');
+          hint.className = 'ComboBox-module__G8Hy4G__hint' + (o.disponivel === false ? ' ComboBox-module__G8Hy4G__hintMuted' : '');
+          hint.textContent = o.disponivel === false ? 'Indispon\u00EDvel' : ('R$\u00A0' + fmtBRL(o.total));
+          b.appendChild(hint);
+        }
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (b.disabled) return;
+          selecionado = o.valor;
+          input.value = o.label;
+          Array.prototype.forEach.call(list.querySelectorAll('[role="option"]'), function (x) { x.classList.remove('ComboBox-module__G8Hy4G__optionActive'); });
+          b.classList.add('ComboBox-module__G8Hy4G__optionActive');
+          fechar();
+          if (aoSelecionar) aoSelecionar(o);
+        });
+        list.appendChild(b);
+      });
+      input.addEventListener('click', function (e) { e.stopPropagation(); alternar(); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); abrir(); }
+        else if (e.key === 'Escape') fechar();
+      });
+      if (chev) chev.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); alternar(); });
+      input.removeAttribute('disabled');
+      if (chev) chev.removeAttribute('disabled');
+      return {
+        abrir: abrir, fechar: fechar,
+        bloquear: function (bloq) { input.disabled = !!bloq; if (chev) chev.disabled = !!bloq; if (bloq) fechar(); },
+        valor: function () { return selecionado; }
+      };
+    }
+
+    function tipoInfo(valor) { for (var i = 0; i < tipoOpts.length; i++) if (tipoOpts[i].valor === valor) return tipoOpts[i]; return null; }
+    var catCombo = null;
+    var tipoCombo = criarCombo(boxes[0], tipoOpts, 'tipo', function (o) {
+      selTipo = o.valor;
+      if (catCombo) catCombo.bloquear(false);
+      atualizarBotao();
+    });
+    catCombo = criarCombo(boxes[1], catOpts, 'cat', function (o) {
+      selCat = o.valor;
+      atualizarBotao();
+    });
+    if (catCombo) catCombo.bloquear(true);
+    document.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.ComboBox-module__G8Hy4G__panel'), function (p) { p.style.display = 'none'; });
+      Array.prototype.forEach.call(document.querySelectorAll('.ComboBox-module__G8Hy4G__boxOpen'), function (b) { b.classList.remove('ComboBox-module__G8Hy4G__boxOpen'); });
+      Array.prototype.forEach.call(document.querySelectorAll('.ComboBox-module__G8Hy4G__input'), function (i) { i.setAttribute('aria-expanded', 'false'); });
+    });
+
     if (btnComprar) {
       btnComprar.setAttribute('disabled', '');
       btnComprar.removeAttribute('onclick');
-      var preco = btnComprar.querySelector('.PriceActionButton-module__Vt_NBa__price');
-      if (preco) preco.textContent = 'R$\u00A0' + fmtBRL(precoTotal(ev));
     }
     function atualizarBotao() {
+      var info = tipoInfo(selTipo);
+      if (precoEl) {
+        if (info) precoEl.textContent = info.disponivel ? ('R$\u00A0' + fmtBRL(info.total)) : 'Indispon\u00EDvel';
+        else {
+          var padrao = null;
+          for (var i = 0; i < tipoOpts.length; i++) if (tipoOpts[i].disponivel) { padrao = tipoOpts[i]; break; }
+          precoEl.textContent = padrao ? ('R$\u00A0' + fmtBRL(padrao.total)) : 'Indispon\u00EDvel';
+        }
+      }
       if (!btnComprar) return;
-      if (selTipo && selCat && selTipo.value && selCat.value) btnComprar.removeAttribute('disabled');
+      if (info && info.disponivel && selCat) btnComprar.removeAttribute('disabled');
       else btnComprar.setAttribute('disabled', '');
     }
+    atualizarBotao();
     function comprar() {
-      if (!selTipo || !selCat || !selTipo.value || !selCat.value) return;
-      try { sessionStorage.setItem('bt_selecao', JSON.stringify({ ev: ev.slug, tipo: selTipo.value, categoria: selCat.value })); sessionStorage.setItem('bt_data_escolhida', JSON.stringify({ ev: ev.slug, data: d })); } catch (e) {}
-      location.href = urlCheckout(ev, d, selTipo.value, selCat.value);
+      var info = tipoInfo(selTipo);
+      if (!tipoCombo || !catCombo || !selTipo || !selCat || !info || !info.disponivel) return;
+      try { sessionStorage.setItem('bt_selecao', JSON.stringify({ ev: ev.slug, tipo: selTipo, categoria: selCat })); sessionStorage.setItem('bt_data_escolhida', JSON.stringify({ ev: ev.slug, data: d })); } catch (e) {}
+      location.href = urlCheckout(ev, d, selTipo, selCat);
     }
     if (btnComprar) btnComprar.addEventListener('click', comprar);
     if (btnVender) btnVender.addEventListener('click', function () { window.open(VENDER_URL, '_blank'); });
@@ -494,6 +690,10 @@
       if (!sel) { var sss = JSON.parse(sessionStorage.getItem('bt_selecao') || 'null'); if (sss && sss.ev === ev.slug) sel = sss; }
     } catch (e) {}
     if (!dataEscolhida) dataEscolhida = ev.datas[0] || null;
+    var tipoAtual = (sel && sel.tipo && (ev.tipos || []).indexOf(sel.tipo) >= 0) ? sel.tipo : ((ev.tipos || [])[0] || 'Inteira');
+    var catAtual = (sel && sel.categoria && (ev.categorias || []).indexOf(sel.categoria) >= 0) ? sel.categoria : ((ev.categorias || [])[0] || 'Inteira');
+    sel = { tipo: tipoAtual, categoria: catAtual };
+    var precoTipo = valorDoTipo(ev, tipoAtual);
 
     /* quantidade de ingressos (1 a MAX_QTD), mantida na sessao para este evento */
     var quantidade = 1;
@@ -527,8 +727,8 @@
 
     var dds = document.querySelectorAll('[class*=__detailGrid] dd');
     if (dds.length >= 3) {
-      dds[0].textContent = (sel && sel.categoria) || ev.categorias[0] || 'Inteira';
-      dds[1].textContent = (sel && sel.tipo) || ev.tipos[0] || 'Inteira';
+      dds[0].textContent = catAtual;
+      dds[1].textContent = tipoAtual;
       dds[2].textContent = ev.ticketeira || v.ticketeira || 'Ingresse';
     }
     var wv = document.querySelector('[class*=__warningValue]');
@@ -573,10 +773,10 @@
     /* ---- valores / cupom ---- */
     var cupom = null;
     function calc() {
-      var base = Number(v.valorAnuncio || 0) * quantidade;
-      var taxa = base * Number(v.taxaPct || 0) / 100;
-      var desconto = cupom ? base * Number(cupom.descontoPct || 0) / 100 : 0;
-      return { base: base, taxa: taxa, desconto: desconto, total: base - desconto + taxa };
+      var base = round2(precoTipo.valor * quantidade);
+      var taxa = precoTipo.porTipo ? round2(precoTipo.taxa * quantidade) : round2(base * precoTipo.taxaPct / 100);
+      var desconto = cupom ? round2(base * Number(cupom.descontoPct || 0) / 100) : 0;
+      return { base: base, taxa: taxa, desconto: desconto, total: round2(base - desconto + taxa) };
     }
     function renderValores() {
       var c = calc();
@@ -586,9 +786,11 @@
         valores[1].textContent = 'R$\u00A0' + fmtBRL(c.taxa);
         var labIngresso = valores[0].parentNode ? valores[0].parentNode.querySelector('[class*=__label]') : null;
         if (labIngresso) labIngresso.textContent = 'Ingresso' + (quantidade > 1 ? ' (' + quantidade + 'x)' : '');
+        var labTaxa = valores[1].parentNode ? valores[1].parentNode.querySelector('[class*=__label]') : null;
+        if (labTaxa) labTaxa.textContent = precoTipo.porTipo ? 'Taxa e tributos' : ('Taxa de servi\u00E7o (' + precoTipo.taxaPct + '%)');
       }
       var nota = document.querySelector('[class*=PriceSummaryCard-module__Jz218q__note]');
-      if (nota) nota.textContent = 'Inclui R$\u00A0' + fmtBRL(c.taxa * 0.0565) + ' de tributos aprox.';
+      if (nota) nota.textContent = precoTipo.porTipo ? 'Taxa e tributos calculada por ingresso conforme o tipo escolhido.' : ('Inclui R$\u00A0' + fmtBRL(c.taxa * 0.0565) + ' de tributos aprox.');
       // linha de desconto
       var card = document.querySelector('.PriceSummaryCard-module__Jz218q__card');
       var sep = document.querySelector('.PriceSummaryCard-module__Jz218q__separatedRow');
@@ -681,8 +883,8 @@
         quando: new Date().toLocaleString('pt-BR'),
         evento: ev.nome, eventoSlug: ev.slug,
         dataEvento: dataEscolhida ? dataEventoCurta(dataEscolhida) : '',
-        tipo: (sel && sel.tipo) || '', categoria: (sel && sel.categoria) || '',
-        quantidade: quantidade, valorUnitario: round2(Number(v.valorAnuncio || 0)),
+        tipo: tipoAtual, categoria: catAtual,
+        quantidade: quantidade, valorUnitario: round2(precoTipo.valor),
         valorTotal: round2(total),
         cupom: cupom ? cupom.codigo : '', desconto: cupom ? round2(calc().desconto) : 0,
         metodo: metodoSelecionado() === 'card' ? 'Cart\u00E3o de cr\u00E9dito' : 'Pix',
@@ -1004,8 +1206,8 @@
       var p = {
         eventoSlug: ev.slug,
         dataId: dataEscolhida && dataEscolhida.id,
-        tipo: (sel && sel.tipo) || '',
-        categoria: (sel && sel.categoria) || '',
+        tipo: tipoAtual,
+        categoria: catAtual,
         quantidade: quantidade,
         cupom: cupom ? cupom.codigo : '',
         metodo: metodo,
@@ -1090,6 +1292,7 @@
       if (!ok) return;
 
       var total = calc().total;
+      if (!(total > 0)) { alert('Este tipo de ingresso est\u00E1 indispon\u00EDvel no momento. Escolha outro tipo de ingresso.'); return; }
       var reg = montarRegistro(total);
       var gw = ev.gateway || 'mercadopago';
       var metodo = metodoSelecionado();
@@ -1202,7 +1405,7 @@
     fmtBRL: fmtBRL, dataExtenso: dataExtenso, dataCurta: dataCurta, gwNome: gwNome,
     slugify: slugify, gerarId: gerarId, esc: esc, digits: digits,
     urlPaginaEvento: urlPaginaEvento, urlSessao: urlSessao, urlCheckout: urlCheckout,
-    precoTotal: precoTotal, testarGateway: testarGateway, clone: clone
+    precoTotal: precoTotal, valorDoTipo: valorDoTipo, testarGateway: testarGateway, clone: clone
   };
 
   /* =====================================================================

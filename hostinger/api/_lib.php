@@ -347,6 +347,44 @@ function bt_invalido($msg)
     throw new BtErro($msg, 400);
 }
 
+/* Valores por tipo de ingresso: { [nomeDoTipo]: { valor, taxa } } (taxa em R$ por ingresso) */
+function bt_tipos_valores_limpos($tipos, $tv)
+{
+    $out = array();
+    if (!is_array($tipos)) $tipos = array();
+    if (!is_array($tv)) $tv = array();
+    foreach ($tipos as $t) {
+        if (isset($tv[$t]) && is_array($tv[$t])) {
+            $out[$t] = array(
+                'valor' => max(0, min(1000000, bt_r2(isset($tv[$t]['valor']) ? $tv[$t]['valor'] : 0))),
+                'taxa' => max(0, min(1000000, bt_r2(isset($tv[$t]['taxa']) ? $tv[$t]['taxa'] : 0)))
+            );
+        }
+    }
+    return $out;
+}
+
+/* Preco unitario de um tipo: usa tiposValores[tipo] quando existe; senao cai no valor do anuncio + taxa % */
+function bt_preco_tipo($ev, $tipo)
+{
+    $tv = isset($ev['tiposValores']) && is_array($ev['tiposValores']) ? $ev['tiposValores'] : array();
+    if ($tipo !== null && $tipo !== '' && isset($tv[$tipo]) && is_array($tv[$tipo])) {
+        return array(
+            'valor' => max(0, bt_r2(isset($tv[$tipo]['valor']) ? $tv[$tipo]['valor'] : 0)),
+            'taxa' => max(0, bt_r2(isset($tv[$tipo]['taxa']) ? $tv[$tipo]['taxa'] : 0)),
+            'taxaPct' => 0.0,
+            'porTipo' => true
+        );
+    }
+    $v = isset($ev['vendedor']) && is_array($ev['vendedor']) ? $ev['vendedor'] : array();
+    return array(
+        'valor' => max(0, bt_r2(isset($v['valorAnuncio']) ? $v['valorAnuncio'] : 0)),
+        'taxa' => 0.0,
+        'taxaPct' => (float) (isset($v['taxaPct']) ? $v['taxaPct'] : 0),
+        'porTipo' => false
+    );
+}
+
 function bt_validar_evento($ev)
 {
     if (!is_array($ev) || !$ev || array_keys($ev) === range(0, count($ev) - 1)) {
@@ -385,6 +423,9 @@ function bt_validar_evento($ev)
     $cats = array();
     foreach ($out['categorias'] as $t) $cats[] = substr((string) $t, 0, 80);
     $out['categorias'] = $cats;
+
+    $tvIn = isset($out['tiposValores']) && is_array($out['tiposValores']) ? $out['tiposValores'] : array();
+    $out['tiposValores'] = bt_tipos_valores_limpos($out['tipos'], $tvIn);
 
     $datas = array();
     foreach ($out['datas'] as $i => $d) {
@@ -435,6 +476,10 @@ function bt_evento_publico($ev)
         'tipos' => isset($ev['tipos']) && is_array($ev['tipos']) ? $ev['tipos'] : array(),
         'categorias' => isset($ev['categorias']) && is_array($ev['categorias']) ? $ev['categorias'] : array(),
         'cupons' => isset($ev['cupons']) && is_array($ev['cupons']) ? $ev['cupons'] : array(),
+        'tiposValores' => (object) bt_tipos_valores_limpos(
+            isset($ev['tipos']) && is_array($ev['tipos']) ? $ev['tipos'] : array(),
+            isset($ev['tiposValores']) && is_array($ev['tiposValores']) ? $ev['tiposValores'] : array()
+        ),
         'vendedor' => array(
             'nome' => isset($v['nome']) ? $v['nome'] : '',
             'membroDesde' => isset($v['membroDesde']) ? $v['membroDesde'] : '',

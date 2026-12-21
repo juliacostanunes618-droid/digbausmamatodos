@@ -7,13 +7,13 @@ bt_limitar(30, 'checkout');
 
 $compraId = null;
 
-function bt_calcular($ev, $cupomDigitado, $quantidade = 1)
+function bt_calcular($ev, $cupomDigitado, $quantidade = 1, $tipo = '')
 {
     $quantidade = max(1, min(BT_MAX_INGRESSOS, (int) $quantidade));
-    $v = isset($ev['vendedor']) && is_array($ev['vendedor']) ? $ev['vendedor'] : array();
-    $unitario = bt_r2(isset($v['valorAnuncio']) ? $v['valorAnuncio'] : 0);
+    $p = bt_preco_tipo($ev, $tipo);
+    $unitario = bt_r2($p['valor']);
     $base = bt_r2($unitario * $quantidade);
-    $taxa = bt_r2($base * (float) (isset($v['taxaPct']) ? $v['taxaPct'] : 0) / 100);
+    $taxa = !empty($p['porTipo']) ? bt_r2(bt_r2($p['taxa']) * $quantidade) : bt_r2($base * (float) $p['taxaPct'] / 100);
     $desconto = 0.0;
     $cupom = '';
     if ($cupomDigitado !== '') {
@@ -104,7 +104,7 @@ try {
 
     $quantidade = bt_quantidade(isset($b['quantidade']) ? $b['quantidade'] : null);
 
-    $conta = bt_calcular($ev, trim((string) (isset($b['cupom']) ? $b['cupom'] : '')), $quantidade);
+    $conta = bt_calcular($ev, trim((string) (isset($b['cupom']) ? $b['cupom'] : '')), $quantidade, $tipo);
     if (isset($conta['erro'])) bt_erro($conta['erro'], 400);
     if (!($conta['total'] > 0)) bt_erro('Valor inválido para este evento.', 400);
 
