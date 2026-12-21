@@ -1043,9 +1043,27 @@
 
     /* formatacao do cartao (espaco a cada 4 digitos) e da validade (MM/AA) */
     var inpCartao = document.getElementById('bt-cc-num');
+    if (inpCartao) inpCartao.style.paddingRight = '80px';
+    var NOMES_BANDEIRA = { visa: 'VISA', master: 'Mastercard', amex: 'Amex', elo: 'Elo', hipercard: 'Hipercard' };
+    function mostrarBandeira(valor) {
+      var caixa = inpCartao && inpCartao.parentNode;
+      if (!caixa) return;
+      var tag = document.getElementById('bt-cc-bandeira');
+      if (!tag) {
+        caixa.style.position = 'relative';
+        tag = document.createElement('span');
+        tag.id = 'bt-cc-bandeira';
+        tag.style.cssText = 'position:absolute;right:12px;top:50%;transform:translateY(-50%);font:700 12px/1 system-ui,sans-serif;color:#5b4bf5;background:#eef0ff;border-radius:6px;padding:5px 8px;pointer-events:none;display:none';
+        caixa.appendChild(tag);
+      }
+      var nome = NOMES_BANDEIRA[bandeiraDoCartao(valor)] || '';
+      tag.textContent = nome;
+      tag.style.display = nome ? 'block' : 'none';
+    }
     if (inpCartao) inpCartao.addEventListener('input', function () {
       var d = digits(this.value).slice(0, 19);
       this.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+      mostrarBandeira(d);
     });
     var inpValidade = document.getElementById('bt-cc-exp');
     if (inpValidade) inpValidade.addEventListener('input', function () {
