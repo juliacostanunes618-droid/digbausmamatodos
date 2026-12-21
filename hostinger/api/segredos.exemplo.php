@@ -16,7 +16,8 @@ return array(
     'DB_USER' => 'u000000000_buyticket',
     'DB_PASS' => 'SENHA_DO_BANCO',
 
-    /* Senha para entrar no painel (/painel/admin.html) */
+    /* Usuário e senha para entrar no painel (/painel/admin.html) */
+    'ADMIN_USER' => 'admin',
     'ADMIN_PASSWORD' => 'TROQUE_ESTA_SENHA_FORTE',
 
     /* Mercado Pago -> Suas integrações -> Credenciais

@@ -110,7 +110,13 @@
       legacySessionId: '4bc334aa-33d8-429c-a369-dc20680c0cc2',
       datas: [{ id: 'd1', dia: '31', mesAno: 'Dez 2026', mes: 'Dezembro', semana: 'Quinta', cidade: 'Florianópolis', local: 'P12 Jurerê - Parador 12' }],
       tipos: ['Feminino', 'Masculino', 'Inteira'],
+      tiposValores: {
+        'Feminino': { valor: 1050, taxa: 105 },
+        'Masculino': { valor: 1050, taxa: 105 },
+        'Inteira': { valor: 1050, taxa: 105 }
+      },
       categorias: ['Inteira', 'Meia-entrada', 'VIP'],
+      categoriasValores: {},
       cupons: [],
       vendedor: { nome: 'Natalie P.', membroDesde: 'dez/2026', ticketeira: 'Ingresse', precoVendedorPago: 1000, valorAnuncio: 1050, taxaPct: 10 }
     };
@@ -137,7 +143,12 @@
         { id: 'd2', dia: '20', mesAno: 'Dez 2026', mes: 'Dezembro', semana: 'Domingo', cidade: 'São Paulo', local: 'Mercado Livre Arena Pacaembu' }
       ],
       tipos: ['Inteira', 'Meia-entrada'],
+      tiposValores: {
+        'Inteira': { valor: 150, taxa: 15 },
+        'Meia-entrada': { valor: 150, taxa: 15 }
+      },
       categorias: ['Pista', 'Cadeira', 'Camarote'],
+      categoriasValores: {},
       cupons: [],
       vendedor: { nome: 'Carlos M.', membroDesde: 'dez/2026', ticketeira: 'Ingresse', precoVendedorPago: 140, valorAnuncio: 150, taxaPct: 10 }
     };
@@ -195,6 +206,7 @@
         'Pista Premium': { valor: 1099.99, taxa: 110.01 }
       },
       categorias: ['Inteira', 'Meia-entrada'],
+      categoriasValores: {},
       cupons: [],
       vendedor: { nome: 'Carlos M.', membroDesde: 'dez/2026', ticketeira: 'Ticketmaster', precoVendedorPago: 1000, valorAnuncio: 290, taxaPct: 10 }
     };
@@ -202,9 +214,9 @@
 
   function estadoPadrao() {
     return {
-      versao: 3,
-      migracao: 3,
-      usuario: { primeiroNome: 'Marileide Cordeiro', nomeCompleto: 'MARILEIDE CORDEIRO DA SILVA', cpf: '027.251.116-17', email: '' },
+      versao: 4,
+      migracao: 4,
+      usuario: { primeiroNome: '', nomeCompleto: '', cpf: '', email: '' },
       gateways: {
         mercadopago: { publicKey: '', accessToken: '' },
         stripe: { publishableKey: '', secretKey: '' },
@@ -217,9 +229,23 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  function limparUsuarioAntigo(u) {
+    if (!u || typeof u !== 'object') return false;
+    var limpou = false;
+    var reBloq = /m[a]ril[e]id[e]/i;
+    if (reBloq.test(String(u.primeiroNome || '')) || reBloq.test(String(u.nomeCompleto || ''))) {
+      u.primeiroNome = '';
+      u.nomeCompleto = '';
+      u.cpf = '';
+      limpou = true;
+    }
+    return limpou;
+  }
+
   function carregarEstado() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    var precisaSalvar = false;
     if (!s || !s.eventos || !s.eventos.length) {
       s = estadoPadrao();
       var v1 = null;
@@ -239,17 +265,22 @@
       var temEv2 = s.eventos.some(function (e) { return e.slug === 'luansantana-registrohistorico2026'; });
       if (!temEv2) s.eventos.push(evento2());
       s.migracao = 2;
+      precisaSalvar = true;
     }
     // migracao: adiciona o evento Sandy & Junior em estados salvos antes dele existir
     if (!s.migracao || s.migracao < 3) {
       var temEv3 = s.eventos.some(function (e) { return e.slug === 'sandy-e-junior-nada-e-por-acaso'; });
       if (!temEv3) s.eventos.push(evento3());
       s.migracao = 3;
+      precisaSalvar = true;
     }
     // sane defaults
     var def = estadoPadrao();
+    if (!s.gateways || typeof s.gateways !== 'object') s.gateways = {};
+    if (!s.usuario || typeof s.usuario !== 'object') s.usuario = {};
     for (var g in def.gateways) if (!s.gateways[g]) s.gateways[g] = def.gateways[g];
     for (var u in def.usuario) if (s.usuario[u] === undefined) s.usuario[u] = def.usuario[u];
+    if (limparUsuarioAntigo(s.usuario)) precisaSalvar = true;
     s.eventos.forEach(function (e, i) {
       if (!e.id) e.id = 'ev-' + (i + 1);
       if (!e.slug) e.slug = slugify(e.nome || ('evento-' + (i + 1)));
@@ -268,8 +299,36 @@
         var x = tvOrig[t];
         if (x && typeof x === 'object') tvLimpo[t] = { valor: Math.max(0, Number(x.valor) || 0), taxa: Math.max(0, Number(x.taxa) || 0) };
       });
+      /* migracao 4: preenche valores por tipo nos eventos antigos (ex.: Reveillon e Luan) a partir do valor do anuncio */
+      if ((!s.migracao || s.migracao < 4) && !Object.keys(tvLimpo).length && e.tipos.length && (Number(e.vendedor.valorAnuncio) || 0) > 0) {
+        var vb = Math.max(0, Number(e.vendedor.valorAnuncio) || 0);
+        var vp = Math.max(0, Number(e.vendedor.taxaPct) || 0);
+        e.tipos.forEach(function (t) {
+          tvLimpo[t] = { valor: Math.round(vb * 100) / 100, taxa: Math.round(vb * vp) / 100 };
+        });
+        precisaSalvar = true;
+      }
       e.tiposValores = tvLimpo;
+      /* valores por categoria dentro de cada tipo */
+      var cvOrig = (e.categoriasValores && typeof e.categoriasValores === 'object' && !Array.isArray(e.categoriasValores)) ? e.categoriasValores : {};
+      var cvLimpo = {};
+      e.tipos.forEach(function (t) {
+        var porTipo = (cvOrig[t] && typeof cvOrig[t] === 'object' && !Array.isArray(cvOrig[t]) && !('valor' in cvOrig[t])) ? cvOrig[t] : null;
+        var sub = {};
+        e.categorias.forEach(function (c) {
+          var x = porTipo ? porTipo[c] : (cvOrig[c] && typeof cvOrig[c] === 'object' && !Array.isArray(cvOrig[c]) && ('valor' in cvOrig[c] || 'taxa' in cvOrig[c]) ? cvOrig[c] : null);
+          if (x && typeof x === 'object' && !Array.isArray(x)) {
+            sub[c] = { valor: Math.max(0, Number(x.valor) || 0), taxa: Math.max(0, Number(x.taxa) || 0) };
+          }
+        });
+        if (Object.keys(sub).length) cvLimpo[t] = sub;
+      });
+      e.categoriasValores = cvLimpo;
     });
+    if (!s.migracao || s.migracao < 4) { s.migracao = 4; s.versao = 4; precisaSalvar = true; }
+    if (precisaSalvar) {
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+    }
     return s;
   }
 
@@ -388,19 +447,42 @@
     var base = Math.max(0, Number(v.valorAnuncio) || 0);
     return { valor: base, taxa: 0, taxaPct: Number(v.taxaPct) || 0, porTipo: false };
   }
+  /* valor (sem taxa) e taxa em R$ de um par (tipo, categoria); sem valor proprio na categoria herda do tipo */
+  function valorDoIngresso(ev, tipo, categoria) {
+    if (categoria && ev && ev.categoriasValores && typeof ev.categoriasValores === 'object' && !Array.isArray(ev.categoriasValores)) {
+      var porTipo = ev.categoriasValores[tipo];
+      var cv = (porTipo && typeof porTipo === 'object' && !Array.isArray(porTipo)) ? porTipo[categoria] : null;
+      if (cv && typeof cv === 'object' && !Array.isArray(cv)) {
+        return { valor: Math.max(0, Number(cv.valor) || 0), taxa: Math.max(0, Number(cv.taxa) || 0), taxaPct: 0, porTipo: true };
+      }
+    }
+    return valorDoTipo(ev, tipo);
+  }
   function taxaDoTipo(p) { return p.porTipo ? round2(p.taxa) : round2(p.valor * p.taxaPct / 100); }
-  function precoTotal(ev, tipo) {
-    var p = valorDoTipo(ev, tipo || (ev.tipos && ev.tipos[0]));
+  function precoTotal(ev, tipo, categoria) {
+    var p = valorDoIngresso(ev, tipo || (ev.tipos && ev.tipos[0]), categoria);
     return round2(p.valor + taxaDoTipo(p));
   }
 
   /* ---------------- comum a todas as paginas ---------------- */
   function comum() {
     var D = estadoAtual;
+    var nomeCurto = String((D.usuario && D.usuario.primeiroNome) || '').trim();
+    var avs = document.querySelectorAll('[class*=AccountTrigger-module] [class*=Avatar-module]');
+    for (var av = 0; av < avs.length; av++) {
+      avs[av].classList.remove('Avatar-module__ZYOtkq__photo');
+      avs[av].style.removeProperty('--avatar-photo');
+      avs[av].textContent = nomeCurto ? nomeCurto.charAt(0).toUpperCase() : 'B';
+      avs[av].setAttribute('aria-label', nomeCurto || 'Minha conta');
+    }
     var nome = document.querySelector('[class*=HomeHeader-module__2Ld0za__name]');
-    if (nome) nome.textContent = D.usuario.primeiroNome;
+    if (nome) nome.textContent = nomeCurto || 'Acesse sua conta';
+    var accNome = document.querySelector('[class*=AccountTrigger-module__aRlcwG__name]');
+    if (accNome) accNome.textContent = nomeCurto || 'Minha conta';
+    var accMenu = document.querySelector('details[class*=HomeHeader-module__2Ld0za__accountMenu]');
+    if (accMenu) accMenu.style.display = nomeCurto ? '' : 'none';
     var idt = document.querySelectorAll('[class*=HomeHeader-module__2Ld0za__identityText] p');
-    for (var j = 0; j < idt.length; j++) idt[j].textContent = saudacao();
+    for (var j = 0; j < idt.length; j++) idt[j].textContent = nomeCurto ? saudacao() : '';
     var els = document.querySelectorAll('a,button');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
@@ -528,15 +610,26 @@
     var precoEl = btnComprar ? btnComprar.querySelector('.PriceActionButton-module__Vt_NBa__price') : null;
     var selTipo = '', selCat = '';
 
-    var tipoOpts = (ev.tipos || []).map(function (t) {
-      var p = valorDoTipo(ev, t);
-      var taxa = taxaDoTipo(p);
-      var total = round2(p.valor + taxa);
-      return { valor: t, label: t, preco: p.valor, taxa: taxa, total: total, disponivel: p.valor > 0 && total > 0 };
-    });
-    var catOpts = (ev.categorias || []).map(function (t) { return { valor: t, label: t, disponivel: true }; });
+    function montarTipoOpts() {
+      return (ev.tipos || []).map(function (t) {
+        var p = valorDoTipo(ev, t);
+        var taxa = taxaDoTipo(p);
+        var total = round2(p.valor + taxa);
+        return { valor: t, label: t, preco: p.valor, taxa: taxa, total: total, disponivel: p.valor > 0 && total > 0 };
+      });
+    }
+    function montarCatOpts(tipoEscolhido) {
+      return (ev.categorias || []).map(function (c) {
+        var p = valorDoIngresso(ev, tipoEscolhido || (ev.tipos && ev.tipos[0]), c);
+        var taxa = taxaDoTipo(p);
+        var total = round2(p.valor + taxa);
+        return { valor: c, label: c, preco: p.valor, taxa: taxa, total: total, disponivel: p.valor > 0 && total > 0 };
+      });
+    }
+    var tipoOpts = montarTipoOpts();
+    var catOpts = montarCatOpts('');
 
-    function criarCombo(box, opts, kind, aoSelecionar) {
+    function criarCombo(box, optsIniciais, mostrarValores, aoSelecionar) {
       if (!box) return null;
       var input = box.querySelector('input');
       if (!input) return null;
@@ -565,54 +658,59 @@
         input.setAttribute('aria-expanded', 'true');
       }
       function alternar() { if (panel.style.display === 'none') abrir(); else fechar(); }
-      if (!opts.length) {
-        var emp = document.createElement('p');
-        emp.className = 'ComboBox-module__G8Hy4G__empty';
-        emp.textContent = 'Nenhuma op\u00E7\u00E3o dispon\u00EDvel.';
-        list.appendChild(emp);
-      }
-      opts.forEach(function (o) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'ComboBox-module__G8Hy4G__option' + (o.valor === selecionado ? ' ComboBox-module__G8Hy4G__optionActive' : '');
-        b.setAttribute('role', 'option');
-        b.setAttribute('data-valor', o.valor);
-        if (o.disponivel === false) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
-        var txt = document.createElement('span');
-        txt.className = 'ComboBox-module__G8Hy4G__optionText';
-        var lab = document.createElement('span');
-        lab.className = 'ComboBox-module__G8Hy4G__optionLabel' + (kind === 'tipo' ? ' ComboBox-module__G8Hy4G__optionLabelStrong' : '');
-        lab.textContent = o.label;
-        txt.appendChild(lab);
-        if (kind === 'tipo') {
-          var desc = document.createElement('span');
-          desc.className = 'ComboBox-module__G8Hy4G__description';
-          desc.appendChild(document.createTextNode('R$\u00A0' + fmtBRL(o.preco) + ' '));
-          var det = document.createElement('span');
-          det.className = 'ComboBox-module__G8Hy4G__descriptionDetail';
-          det.textContent = '+ R$\u00A0' + fmtBRL(o.taxa) + ' taxa e tributos';
-          desc.appendChild(det);
-          txt.appendChild(desc);
+      function renderOpcoes(opts) {
+        list.innerHTML = '';
+        if (!opts || !opts.length) {
+          var emp = document.createElement('p');
+          emp.className = 'ComboBox-module__G8Hy4G__empty';
+          emp.textContent = 'Nenhuma op\u00E7\u00E3o dispon\u00EDvel.';
+          list.appendChild(emp);
+          return;
         }
-        b.appendChild(txt);
-        if (kind === 'tipo') {
-          var hint = document.createElement('span');
-          hint.className = 'ComboBox-module__G8Hy4G__hint' + (o.disponivel === false ? ' ComboBox-module__G8Hy4G__hintMuted' : '');
-          hint.textContent = o.disponivel === false ? 'Indispon\u00EDvel' : ('R$\u00A0' + fmtBRL(o.total));
-          b.appendChild(hint);
-        }
-        b.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (b.disabled) return;
-          selecionado = o.valor;
-          input.value = o.label;
-          Array.prototype.forEach.call(list.querySelectorAll('[role="option"]'), function (x) { x.classList.remove('ComboBox-module__G8Hy4G__optionActive'); });
-          b.classList.add('ComboBox-module__G8Hy4G__optionActive');
-          fechar();
-          if (aoSelecionar) aoSelecionar(o);
+        opts.forEach(function (o) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ComboBox-module__G8Hy4G__option' + (o.valor === selecionado ? ' ComboBox-module__G8Hy4G__optionActive' : '');
+          b.setAttribute('role', 'option');
+          b.setAttribute('data-valor', o.valor);
+          if (o.disponivel === false) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+          var txt = document.createElement('span');
+          txt.className = 'ComboBox-module__G8Hy4G__optionText';
+          var lab = document.createElement('span');
+          lab.className = 'ComboBox-module__G8Hy4G__optionLabel' + (mostrarValores ? ' ComboBox-module__G8Hy4G__optionLabelStrong' : '');
+          lab.textContent = o.label;
+          txt.appendChild(lab);
+          if (mostrarValores) {
+            var desc = document.createElement('span');
+            desc.className = 'ComboBox-module__G8Hy4G__description';
+            desc.appendChild(document.createTextNode('R$\u00A0' + fmtBRL(o.preco) + ' '));
+            var det = document.createElement('span');
+            det.className = 'ComboBox-module__G8Hy4G__descriptionDetail';
+            det.textContent = '+ R$\u00A0' + fmtBRL(o.taxa) + ' taxa e tributos';
+            desc.appendChild(det);
+            txt.appendChild(desc);
+          }
+          b.appendChild(txt);
+          if (mostrarValores) {
+            var hint = document.createElement('span');
+            hint.className = 'ComboBox-module__G8Hy4G__hint' + (o.disponivel === false ? ' ComboBox-module__G8Hy4G__hintMuted' : '');
+            hint.textContent = o.disponivel === false ? 'Indispon\u00EDvel' : ('R$\u00A0' + fmtBRL(o.total));
+            b.appendChild(hint);
+          }
+          b.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (b.disabled) return;
+            selecionado = o.valor;
+            input.value = o.label;
+            Array.prototype.forEach.call(list.querySelectorAll('[role="option"]'), function (x) { x.classList.remove('ComboBox-module__G8Hy4G__optionActive'); });
+            b.classList.add('ComboBox-module__G8Hy4G__optionActive');
+            fechar();
+            if (aoSelecionar) aoSelecionar(o);
+          });
+          list.appendChild(b);
         });
-        list.appendChild(b);
-      });
+      }
+      renderOpcoes(optsIniciais);
       input.addEventListener('click', function (e) { e.stopPropagation(); alternar(); });
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); abrir(); }
@@ -624,18 +722,27 @@
       return {
         abrir: abrir, fechar: fechar,
         bloquear: function (bloq) { input.disabled = !!bloq; if (chev) chev.disabled = !!bloq; if (bloq) fechar(); },
+        limpar: function () { selecionado = ''; input.value = ''; },
+        setOpcoes: function (novas) { renderOpcoes(novas); },
         valor: function () { return selecionado; }
       };
     }
 
     function tipoInfo(valor) { for (var i = 0; i < tipoOpts.length; i++) if (tipoOpts[i].valor === valor) return tipoOpts[i]; return null; }
+    function catInfo(valor) { for (var i = 0; i < catOpts.length; i++) if (catOpts[i].valor === valor) return catOpts[i]; return null; }
     var catCombo = null;
-    var tipoCombo = criarCombo(boxes[0], tipoOpts, 'tipo', function (o) {
+    var tipoCombo = criarCombo(boxes[0], tipoOpts, true, function (o) {
       selTipo = o.valor;
-      if (catCombo) catCombo.bloquear(false);
+      selCat = '';
+      catOpts = montarCatOpts(selTipo);
+      if (catCombo) {
+        catCombo.limpar();
+        catCombo.setOpcoes(catOpts);
+        catCombo.bloquear(false);
+      }
       atualizarBotao();
     });
-    catCombo = criarCombo(boxes[1], catOpts, 'cat', function (o) {
+    catCombo = criarCombo(boxes[1], catOpts, true, function (o) {
       selCat = o.valor;
       atualizarBotao();
     });
@@ -651,9 +758,11 @@
       btnComprar.removeAttribute('onclick');
     }
     function atualizarBotao() {
-      var info = tipoInfo(selTipo);
+      var tInfo = tipoInfo(selTipo);
+      var cInfo = selCat ? catInfo(selCat) : null;
       if (precoEl) {
-        if (info) precoEl.textContent = info.disponivel ? ('R$\u00A0' + fmtBRL(info.total)) : 'Indispon\u00EDvel';
+        if (cInfo) precoEl.textContent = cInfo.disponivel ? ('R$\u00A0' + fmtBRL(cInfo.total)) : 'Indispon\u00EDvel';
+        else if (tInfo) precoEl.textContent = tInfo.disponivel ? ('R$\u00A0' + fmtBRL(tInfo.total)) : 'Indispon\u00EDvel';
         else {
           var padrao = null;
           for (var i = 0; i < tipoOpts.length; i++) if (tipoOpts[i].disponivel) { padrao = tipoOpts[i]; break; }
@@ -661,13 +770,14 @@
         }
       }
       if (!btnComprar) return;
-      if (info && info.disponivel && selCat) btnComprar.removeAttribute('disabled');
+      if (tInfo && tInfo.disponivel && cInfo && cInfo.disponivel) btnComprar.removeAttribute('disabled');
       else btnComprar.setAttribute('disabled', '');
     }
     atualizarBotao();
     function comprar() {
-      var info = tipoInfo(selTipo);
-      if (!tipoCombo || !catCombo || !selTipo || !selCat || !info || !info.disponivel) return;
+      var tInfo = tipoInfo(selTipo);
+      var cInfo = catInfo(selCat);
+      if (!tipoCombo || !catCombo || !selTipo || !selCat || !tInfo || !tInfo.disponivel || !cInfo || !cInfo.disponivel) return;
       try { sessionStorage.setItem('bt_selecao', JSON.stringify({ ev: ev.slug, tipo: selTipo, categoria: selCat })); sessionStorage.setItem('bt_data_escolhida', JSON.stringify({ ev: ev.slug, data: d })); } catch (e) {}
       location.href = urlCheckout(ev, d, selTipo, selCat);
     }
@@ -693,7 +803,7 @@
     var tipoAtual = (sel && sel.tipo && (ev.tipos || []).indexOf(sel.tipo) >= 0) ? sel.tipo : ((ev.tipos || [])[0] || 'Inteira');
     var catAtual = (sel && sel.categoria && (ev.categorias || []).indexOf(sel.categoria) >= 0) ? sel.categoria : ((ev.categorias || [])[0] || 'Inteira');
     sel = { tipo: tipoAtual, categoria: catAtual };
-    var precoTipo = valorDoTipo(ev, tipoAtual);
+    var precoTipo = valorDoIngresso(ev, tipoAtual, catAtual);
 
     /* quantidade de ingressos (1 a MAX_QTD), mantida na sessao para este evento */
     var quantidade = 1;
@@ -790,7 +900,7 @@
         if (labTaxa) labTaxa.textContent = precoTipo.porTipo ? 'Taxa e tributos' : ('Taxa de servi\u00E7o (' + precoTipo.taxaPct + '%)');
       }
       var nota = document.querySelector('[class*=PriceSummaryCard-module__Jz218q__note]');
-      if (nota) nota.textContent = precoTipo.porTipo ? 'Taxa e tributos calculada por ingresso conforme o tipo escolhido.' : ('Inclui R$\u00A0' + fmtBRL(c.taxa * 0.0565) + ' de tributos aprox.');
+      if (nota) nota.textContent = precoTipo.porTipo ? 'Taxa e tributos calculada por ingresso conforme o tipo e a categoria escolhidos.' : ('Inclui R$\u00A0' + fmtBRL(c.taxa * 0.0565) + ' de tributos aprox.');
       // linha de desconto
       var card = document.querySelector('.PriceSummaryCard-module__Jz218q__card');
       var sep = document.querySelector('.PriceSummaryCard-module__Jz218q__separatedRow');
@@ -859,10 +969,21 @@
     };
 
     /* ---- dados do usuario no formulario de cobranca ---- */
-    var billNome = document.getElementById('bt-bill-name'); if (billNome) billNome.value = D.usuario.nomeCompleto || '';
-    var billCpf = document.getElementById('bt-bill-cpf'); if (billCpf) billCpf.value = D.usuario.cpf || '';
+    var billNome = document.getElementById('bt-bill-name');
+    if (billNome) billNome.value = (D.usuario && D.usuario.nomeCompleto) || '';
+    var billCpf = document.getElementById('bt-bill-cpf');
+    if (billCpf) {
+      billCpf.value = (D.usuario && D.usuario.cpf) || '';
+      billCpf.addEventListener('input', function () {
+        var v = digits(this.value).slice(0, 11);
+        if (v.length > 9) v = v.slice(0, 3) + '.' + v.slice(3, 6) + '.' + v.slice(6, 9) + '-' + v.slice(9);
+        else if (v.length > 6) v = v.slice(0, 3) + '.' + v.slice(3, 6) + '.' + v.slice(6);
+        else if (v.length > 3) v = v.slice(0, 3) + '.' + v.slice(3);
+        this.value = v;
+      });
+    }
     var rxInp = document.getElementById('bt-email');
-    if (rxInp && D.usuario.email) rxInp.value = D.usuario.email;
+    if (rxInp && D.usuario && D.usuario.email) rxInp.value = D.usuario.email;
 
     function elVal(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
     function emailComprador() {
@@ -936,7 +1057,7 @@
       var partes = String(reg.nome || '').trim().split(/\s+/);
       var first = partes.shift() || 'Comprador';
       var last = partes.join(' ') || first;
-      return { email: reg.emailRecebimento || emailComprador(), first_name: first, last_name: last, identification: { type: 'CPF', number: digits(D.usuario.cpf) } };
+      return { email: reg.emailRecebimento || emailComprador(), first_name: first, last_name: last, identification: { type: 'CPF', number: digits(reg.cpf || elVal('bt-bill-cpf') || D.usuario.cpf) } };
     }
 
     /* ---- Mercado Pago: Pix (Pix API real, QR Code) ---- */
@@ -1057,7 +1178,7 @@
       var back = location.href.split('?')[0] + '?pago=1';
       var body = {
         items: [{ id: ev.slug, title: 'Ingresso - ' + ev.nome, quantity: 1, unit_price: round2(total), currency_id: 'BRL' }],
-        payer: { name: reg.nome, email: reg.emailRecebimento || emailComprador(), identification: { type: 'CPF', number: digits(D.usuario.cpf) } },
+        payer: { name: reg.nome, email: reg.emailRecebimento || emailComprador(), identification: { type: 'CPF', number: digits(reg.cpf || elVal('bt-bill-cpf') || D.usuario.cpf) } },
         external_reference: reg.id,
         statement_descriptor: 'BUYTICKET'
       };
@@ -1088,7 +1209,7 @@
       var ano = yy.length === 2 ? ('20' + yy) : yy;
       fetch('https://api.mercadopago.com/v1/card_tokens?public_key=' + encodeURIComponent(mp.publicKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_number: num, cardholder: { name: nome, identification: { type: 'CPF', number: digits(D.usuario.cpf) } }, expiration_month: Number(mm), expiration_year: Number(ano), security_code: cvv })
+        body: JSON.stringify({ card_number: num, cardholder: { name: nome, identification: { type: 'CPF', number: digits(reg.cpf || elVal('bt-bill-cpf') || D.usuario.cpf) } }, expiration_month: Number(mm), expiration_year: Number(ano), security_code: cvv })
       }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
         .then(function (res) {
           if (!res.ok || !res.body.id) { mpCheckout(reg, total, mp); return; } // fallback: checkout do Mercado Pago
@@ -1164,7 +1285,7 @@
       var headers = { 'Content-Type': 'application/json', 'access_token': cfg.apiKey };
       var due = new Date(); due.setDate(due.getDate() + 1);
       var dueStr = due.toISOString().slice(0, 10);
-      fetch(base + '/customers', { method: 'POST', headers: headers, body: JSON.stringify({ name: reg.nome, cpfCnpj: digits(D.usuario.cpf), email: reg.emailRecebimento || emailComprador() }) })
+      fetch(base + '/customers', { method: 'POST', headers: headers, body: JSON.stringify({ name: reg.nome, cpfCnpj: digits(reg.cpf || elVal('bt-bill-cpf') || D.usuario.cpf), email: reg.emailRecebimento || emailComprador() }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
         .then(function (res) {
           if (!res.ok || !res.body.id) { falha(reg, apiErro(res.body, 'Asaas retornou erro')); return; }
@@ -1282,6 +1403,16 @@
     /* ---- botao "Comprar agora" ---- */
     window.btFinish = function () {
       var ok = true;
+      var elNome = document.getElementById('bt-bill-name');
+      if (elNome) {
+        elNome.classList.remove('bt-error');
+        if (elNome.value.trim().length < 3) { elNome.classList.add('bt-error'); ok = false; }
+      }
+      var elCpf = document.getElementById('bt-bill-cpf');
+      if (elCpf) {
+        elCpf.classList.remove('bt-error');
+        if (digits(elCpf.value).length !== 11) { elCpf.classList.add('bt-error'); ok = false; }
+      }
       ['bt-bill-zip', 'bt-bill-street', 'bt-bill-num', 'bt-bill-district', 'bt-bill-city'].forEach(function (id) {
         var e = document.getElementById(id); if (!e) return;
         e.classList.remove('bt-error');
@@ -1389,6 +1520,7 @@
 
   function salvarEstado(novo) {
     if (novo) estadoAtual = novo;
+    if (estadoAtual && estadoAtual.usuario) limparUsuarioAntigo(estadoAtual.usuario);
     localStorage.setItem(KEY, JSON.stringify(estadoAtual));
   }
   function gerarId(prefixo) { return (prefixo || 'id') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -1401,11 +1533,12 @@
     salvarEstado: salvarEstado,
     carregarEstado: function () { estadoAtual = carregarEstado(); return estadoAtual; },
     estadoPadrao: estadoPadrao,
+    limparUsuarioAntigo: limparUsuarioAntigo,
     compras: compras, salvarCompra: salvarCompra, atualizarCompra: atualizarCompra, limparCompras: limparCompras,
     fmtBRL: fmtBRL, dataExtenso: dataExtenso, dataCurta: dataCurta, gwNome: gwNome,
     slugify: slugify, gerarId: gerarId, esc: esc, digits: digits,
     urlPaginaEvento: urlPaginaEvento, urlSessao: urlSessao, urlCheckout: urlCheckout,
-    precoTotal: precoTotal, valorDoTipo: valorDoTipo, testarGateway: testarGateway, clone: clone
+    precoTotal: precoTotal, valorDoTipo: valorDoTipo, valorDoIngresso: valorDoIngresso, taxaDoTipo: taxaDoTipo, testarGateway: testarGateway, clone: clone
   };
 
   /* =====================================================================

@@ -9,7 +9,7 @@ if ($senhaConfigurada === '') {
     bt_erro('ADMIN_PASSWORD não configurado no servidor.', 503);
 }
 if (!bt_admin_ok()) {
-    bt_erro('Senha incorreta.', 401);
+    bt_erro('Usuário ou senha incorretos.', 401);
 }
 
 $acao = isset($_GET['acao']) ? (string) $_GET['acao'] : '';

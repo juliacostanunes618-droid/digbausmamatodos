@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 const L = require('../lib/core');
 
-function calcular(ev, cupomDigitado, quantidade, tipo) {
+function calcular(ev, cupomDigitado, quantidade, tipo, categoria) {
   const qtd = Math.max(1, Math.min(L.MAX_INGRESSOS, parseInt(quantidade, 10) || 1));
-  const p = L.precoDoTipo(ev, tipo);
+  const p = L.precoDoIngresso(ev, tipo, categoria);
   const unitario = L.r2(p.valor);
   const base = L.r2(unitario * qtd);
   const taxa = p.porTipo ? L.r2(L.r2(p.taxa) * qtd) : L.r2(base * p.taxaPct / 100);
@@ -66,7 +66,7 @@ module.exports = async function (req, res) {
       }
       quantidade = n;
     }
-    const conta = calcular(ev, String(b.cupom || '').trim(), quantidade, b.tipo);
+    const conta = calcular(ev, String(b.cupom || '').trim(), quantidade, b.tipo, b.categoria);
     if (conta.erro) return res.status(400).json({ erro: conta.erro });
     if (!(conta.total > 0)) return res.status(400).json({ erro: 'Valor inválido para este evento.' });
 

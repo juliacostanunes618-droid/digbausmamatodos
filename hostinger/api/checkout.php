@@ -7,10 +7,10 @@ bt_limitar(30, 'checkout');
 
 $compraId = null;
 
-function bt_calcular($ev, $cupomDigitado, $quantidade = 1, $tipo = '')
+function bt_calcular($ev, $cupomDigitado, $quantidade = 1, $tipo = '', $categoria = '')
 {
     $quantidade = max(1, min(BT_MAX_INGRESSOS, (int) $quantidade));
-    $p = bt_preco_tipo($ev, $tipo);
+    $p = bt_preco_ingresso($ev, $tipo, $categoria);
     $unitario = bt_r2($p['valor']);
     $base = bt_r2($unitario * $quantidade);
     $taxa = !empty($p['porTipo']) ? bt_r2(bt_r2($p['taxa']) * $quantidade) : bt_r2($base * (float) $p['taxaPct'] / 100);
@@ -104,7 +104,7 @@ try {
 
     $quantidade = bt_quantidade(isset($b['quantidade']) ? $b['quantidade'] : null);
 
-    $conta = bt_calcular($ev, trim((string) (isset($b['cupom']) ? $b['cupom'] : '')), $quantidade, $tipo);
+    $conta = bt_calcular($ev, trim((string) (isset($b['cupom']) ? $b['cupom'] : '')), $quantidade, $tipo, $categoria);
     if (isset($conta['erro'])) bt_erro($conta['erro'], 400);
     if (!($conta['total'] > 0)) bt_erro('Valor inválido para este evento.', 400);
 

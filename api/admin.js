@@ -6,7 +6,7 @@ module.exports = async function (req, res) {
   L.noStore(res);
   if (!L.limitar(req, res, 120, 'admin')) return;
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ erro: 'ADMIN_PASSWORD não configurado no servidor.' });
-  if (!L.adminOk(req)) return res.status(401).json({ erro: 'Senha incorreta.' });
+  if (!L.adminOk(req)) return res.status(401).json({ erro: 'Usuário ou senha incorretos.' });
   try {
     const acao = String(req.query.acao || '');
     const b = (req.body && typeof req.body === 'object') ? req.body : {};

@@ -131,7 +131,15 @@ function bt_admin_ok()
     $esperado = (string) bt_cfg('ADMIN_PASSWORD', '');
     if ($esperado === '') return false;
     $dado = isset($_SERVER['HTTP_X_ADMIN_PASSWORD']) ? (string) $_SERVER['HTTP_X_ADMIN_PASSWORD'] : '';
-    return hash_equals($esperado, $dado);
+    if (!hash_equals($esperado, $dado)) return false;
+    $userCfg = trim((string) bt_cfg('ADMIN_USER', ''));
+    $temHeaderUser = array_key_exists('HTTP_X_ADMIN_USER', $_SERVER);
+    if ($userCfg !== '' || $temHeaderUser) {
+        $uEsperado = strtolower($userCfg !== '' ? $userCfg : 'admin');
+        $uDado = strtolower(trim(isset($_SERVER['HTTP_X_ADMIN_USER']) ? (string) $_SERVER['HTTP_X_ADMIN_USER'] : ''));
+        if (!hash_equals($uEsperado, $uDado)) return false;
+    }
+    return true;
 }
 
 function bt_base_url()
@@ -364,6 +372,35 @@ function bt_tipos_valores_limpos($tipos, $tv)
     return $out;
 }
 
+/* Valores por categoria de cada tipo: { [nomeDoTipo]: { [nomeDaCategoria]: { valor, taxa } } } */
+function bt_categorias_valores_limpos($tipos, $cats, $cv)
+{
+    $out = array();
+    if (!is_array($tipos)) $tipos = array();
+    if (!is_array($cats)) $cats = array();
+    if (!is_array($cv)) $cv = array();
+    foreach ($tipos as $t) {
+        $sub = array();
+        $porTipo = (isset($cv[$t]) && is_array($cv[$t]) && !array_key_exists('valor', $cv[$t])) ? $cv[$t] : null;
+        foreach ($cats as $c) {
+            $x = null;
+            if ($porTipo !== null && isset($porTipo[$c]) && is_array($porTipo[$c])) {
+                $x = $porTipo[$c];
+            } elseif ($porTipo === null && isset($cv[$c]) && is_array($cv[$c]) && (array_key_exists('valor', $cv[$c]) || array_key_exists('taxa', $cv[$c]))) {
+                $x = $cv[$c];
+            }
+            if ($x !== null) {
+                $sub[$c] = array(
+                    'valor' => max(0, min(1000000, bt_r2(isset($x['valor']) ? $x['valor'] : 0))),
+                    'taxa' => max(0, min(1000000, bt_r2(isset($x['taxa']) ? $x['taxa'] : 0)))
+                );
+            }
+        }
+        if (count($sub) > 0) $out[$t] = $sub;
+    }
+    return $out;
+}
+
 /* Preco unitario de um tipo: usa tiposValores[tipo] quando existe; senao cai no valor do anuncio + taxa % */
 function bt_preco_tipo($ev, $tipo)
 {
@@ -383,6 +420,24 @@ function bt_preco_tipo($ev, $tipo)
         'taxaPct' => (float) (isset($v['taxaPct']) ? $v['taxaPct'] : 0),
         'porTipo' => false
     );
+}
+
+/* Preco unitario de (tipo, categoria): usa categoriasValores[tipo][categoria], senao bt_preco_tipo */
+function bt_preco_ingresso($ev, $tipo, $categoria)
+{
+    $cv = isset($ev['categoriasValores']) && is_array($ev['categoriasValores']) ? $ev['categoriasValores'] : array();
+    if ($tipo !== null && $tipo !== '' && $categoria !== null && $categoria !== ''
+        && isset($cv[$tipo]) && is_array($cv[$tipo])
+        && isset($cv[$tipo][$categoria]) && is_array($cv[$tipo][$categoria])) {
+        $item = $cv[$tipo][$categoria];
+        return array(
+            'valor' => max(0, bt_r2(isset($item['valor']) ? $item['valor'] : 0)),
+            'taxa' => max(0, bt_r2(isset($item['taxa']) ? $item['taxa'] : 0)),
+            'taxaPct' => 0.0,
+            'porTipo' => true
+        );
+    }
+    return bt_preco_tipo($ev, $tipo);
 }
 
 function bt_validar_evento($ev)
@@ -426,6 +481,8 @@ function bt_validar_evento($ev)
 
     $tvIn = isset($out['tiposValores']) && is_array($out['tiposValores']) ? $out['tiposValores'] : array();
     $out['tiposValores'] = bt_tipos_valores_limpos($out['tipos'], $tvIn);
+    $cvIn = isset($out['categoriasValores']) && is_array($out['categoriasValores']) ? $out['categoriasValores'] : array();
+    $out['categoriasValores'] = bt_categorias_valores_limpos($out['tipos'], $out['categorias'], $cvIn);
 
     $datas = array();
     foreach ($out['datas'] as $i => $d) {
@@ -479,6 +536,11 @@ function bt_evento_publico($ev)
         'tiposValores' => (object) bt_tipos_valores_limpos(
             isset($ev['tipos']) && is_array($ev['tipos']) ? $ev['tipos'] : array(),
             isset($ev['tiposValores']) && is_array($ev['tiposValores']) ? $ev['tiposValores'] : array()
+        ),
+        'categoriasValores' => (object) bt_categorias_valores_limpos(
+            isset($ev['tipos']) && is_array($ev['tipos']) ? $ev['tipos'] : array(),
+            isset($ev['categorias']) && is_array($ev['categorias']) ? $ev['categorias'] : array(),
+            isset($ev['categoriasValores']) && is_array($ev['categoriasValores']) ? $ev['categoriasValores'] : array()
         ),
         'vendedor' => array(
             'nome' => isset($v['nome']) ? $v['nome'] : '',

@@ -8,13 +8,13 @@
   var view = 'visao';
   var evSelId = ST.eventos[0] ? ST.eventos[0].id : null;
   var filtro = { busca: '', ev: '', status: '' };
-  var NUVEM = { disponivel: false, ativo: false, logado: false, senha: '', bancoVazio: false, mp: { configurado: false, ambiente: '' }, mpPublicKey: false, webhook: null };
+  var NUVEM = { disponivel: false, ativo: false, logado: false, usuario: '', senha: '', bancoVazio: false, mp: { configurado: false, ambiente: '' }, mpPublicKey: false, webhook: null };
 
   var TITULOS = { visao: 'Visão geral', eventos: 'Eventos', datas: 'Datas do evento', ingressos: 'Tipos e categorias', checkout: 'Checkout e vendedor', pagamentos: 'Pagamentos', compras: 'Compras', config: 'Usuário e configurações' };
   var EV_SCOPED = ['datas', 'ingressos', 'checkout', 'pagamentos'];
 
   function usaNuvem() { return NUVEM.ativo && NUVEM.logado; }
-  function cabecalhoAdmin() { return { 'X-Admin-Password': NUVEM.senha || '' }; }
+  function cabecalhoAdmin() { return { 'X-Admin-Password': NUVEM.senha || '', 'X-Admin-User': NUVEM.usuario || '' }; }
   function adminGet(acao, ms) { return D.api('admin?acao=' + encodeURIComponent(acao), { headers: cabecalhoAdmin() }, ms || 10000); }
   function adminPost(acao, body) { return D.apiPost('admin?acao=' + encodeURIComponent(acao), body, cabecalhoAdmin()); }
   function indicador(txt, cls) { var el = document.getElementById('cloud-ind'); if (el) { el.textContent = txt; el.className = 'badge ' + (cls || 'muted'); } }
@@ -113,7 +113,7 @@
         sairBtn.id = 'btn-sair'; sairBtn.type = 'button'; sairBtn.className = 'btn btn-ghost btn-sm';
         sairBtn.textContent = 'Sair';
         sairBtn.addEventListener('click', function () {
-          try { sessionStorage.removeItem('bt_admin_pw'); } catch (e) {}
+          try { sessionStorage.removeItem('bt_admin_pw'); sessionStorage.removeItem('bt_admin_user'); } catch (e) {}
           location.reload();
         });
         $('.top-actions').appendChild(sairBtn);
@@ -367,6 +367,11 @@
         '<div class="add-row"><input class="input" id="tp-novo" placeholder="Ex.: Camarote, Pista Premium…"><button class="btn btn-primary btn-sm" id="tp-add">Adicionar</button></div>' +
         '<p class="hint" style="margin-top:10px">A taxa é somada ao valor para formar o total (ex.: R$ 354,00 + R$ 35,00 = R$ 389,00). Depois de editar os valores, clique em <strong>Salvar valores</strong>. Eventos sem valor próprio por tipo usam o valor do anúncio + taxa de serviço da aba Checkout.</p>' +
       '</div></div>' +
+      '<div class="card"><div class="card-head"><div><h3>Valores por categoria</h3><p class="hint">Valor e taxa (em R$) de cada tipo em cada categoria. Ex.: Pista · Inteira e Pista · Meia-entrada podem ter preços diferentes. Sem valor próprio, a categoria usa o valor do tipo.</p></div></div><div class="card-body">' +
+        '<div class="tp-grid tp-head"><span>Tipo · Categoria</span><span>Valor (R$)</span><span>Taxa e tributos (R$)</span><span>Total</span><span></span></div>' +
+        '<div id="cv-rows"></div>' +
+        '<p class="hint" style="margin-top:10px">Depois de editar, clique em <strong>Salvar valores</strong> (botão da aba Tipos de ingresso).</p>' +
+      '</div></div>' +
       '<div class="grid-2">' +
         '<div class="card"><div class="card-head"><div><h3>Categorias</h3><p class="hint">Opções do campo <strong>Categoria</strong> na página de seleção.</p></div></div><div class="card-body">' +
           '<div class="chips" id="ct-chips"></div>' +
@@ -411,7 +416,42 @@
       ev.tiposValores = tv;
       return tv;
     }
-    tiposRows(); chipsCats();
+    function cvRows() {
+      var tipos = ev.tipos || [], cats = ev.categorias || [];
+      if (!tipos.length || !cats.length) { $('#cv-rows').innerHTML = '<div class="empty"><strong>Sem combinações</strong>Cadastre tipos e categorias para definir valores por categoria.</div>'; return; }
+      var h = '';
+      tipos.forEach(function (t, ti) {
+        cats.forEach(function (c, ci) {
+          var p = D.valorDoIngresso(ev, t, c);
+          var taxa = taxaPadrao(p);
+          h += '<div class="tp-grid tp-row" data-ti="' + ti + '" data-ci="' + ci + '">' +
+            '<span class="tp-name">' + D.esc(t) + ' · ' + D.esc(c) + '</span>' +
+            '<input class="input" data-cf="valor" type="number" step="0.01" min="0" value="' + round2(p.valor) + '" aria-label="Valor de ' + D.esc(t + ' ' + c) + '">' +
+            '<input class="input" data-cf="taxa" type="number" step="0.01" min="0" value="' + taxa + '" aria-label="Taxa de ' + D.esc(t + ' ' + c) + '">' +
+            '<span class="tp-total">' + (p.valor > 0 ? 'R$ ' + D.fmtBRL(p.valor + taxa) : 'Indisponível') + '</span>' +
+            '<span></span></div>';
+        });
+      });
+      $('#cv-rows').innerHTML = h;
+    }
+    function lerCategorias() {
+      var cv = {};
+      var tipos = ev.tipos || [], cats = ev.categorias || [];
+      $$('#cv-rows .tp-row').forEach(function (row) {
+        var t = tipos[Number(row.getAttribute('data-ti'))], c = cats[Number(row.getAttribute('data-ci'))];
+        if (t == null || c == null) return;
+        var vi = row.querySelector('[data-cf="valor"]'), ti = row.querySelector('[data-cf="taxa"]');
+        var valor = Number(String(vi ? vi.value : '').replace(',', '.'));
+        var taxa = Number(String(ti ? ti.value : '').replace(',', '.'));
+        if (isNaN(valor) || valor < 0) valor = 0;
+        if (isNaN(taxa) || taxa < 0) taxa = 0;
+        if (!cv[t]) cv[t] = {};
+        cv[t][c] = { valor: round2(valor), taxa: round2(taxa) };
+      });
+      ev.categoriasValores = cv;
+      return cv;
+    }
+    tiposRows(); chipsCats(); cvRows();
 
     $('#tp-rows').addEventListener('input', function (e) {
       var inp = e.target.closest('input[data-tf]'); if (!inp) return;
@@ -421,8 +461,16 @@
       var tot = row.querySelector('.tp-total');
       if (tot) tot.textContent = vi > 0 ? 'R$ ' + D.fmtBRL(vi + ti) : 'Indisponível';
     });
+    $('#cv-rows').addEventListener('input', function (e) {
+      var inp = e.target.closest('input[data-cf]'); if (!inp) return;
+      var row = inp.closest('.tp-row'); if (!row) return;
+      var vi = Number(row.querySelector('[data-cf="valor"]').value) || 0;
+      var ti = Number(row.querySelector('[data-cf="taxa"]').value) || 0;
+      var tot = row.querySelector('.tp-total');
+      if (tot) tot.textContent = vi > 0 ? 'R$ ' + D.fmtBRL(vi + ti) : 'Indisponível';
+    });
     $('#tp-salvar').addEventListener('click', function () {
-      lerTipos(); commit(); tiposRows(); toast('Valores dos tipos de ingresso salvos!');
+      lerTipos(); lerCategorias(); commit(); tiposRows(); cvRows(); toast('Valores de tipos e categorias salvos!');
     });
     function addTipo() {
       var inp = $('#tp-novo'); var v = inp.value.trim();
@@ -433,13 +481,15 @@
       var pct = Number(ev.vendedor && ev.vendedor.taxaPct) || 0;
       ev.tipos.push(v);
       ev.tiposValores[v] = { valor: round2(base), taxa: round2(base * pct / 100) };
-      commit(); inp.value = ''; tiposRows(); toast('Tipo adicionado! Ajuste o valor e a taxa e clique em Salvar valores.');
+      lerCategorias();
+      commit(); inp.value = ''; tiposRows(); cvRows(); toast('Tipo adicionado! Ajuste o valor e a taxa e clique em Salvar valores.');
     }
     function addCat() {
       var inp = $('#ct-novo'); var v = inp.value.trim();
       if (!v) { toast('Digite um nome antes de adicionar.', 'warn'); return; }
       if (ev.categorias.indexOf(v) >= 0) { toast('Esse item já existe.', 'warn'); return; }
-      ev.categorias.push(v); commit(); inp.value = ''; chipsCats(); toast('Categoria adicionada!');
+      lerTipos(); lerCategorias();
+      ev.categorias.push(v); commit(); inp.value = ''; chipsCats(); cvRows(); toast('Categoria adicionada!');
     }
     $('#tp-add').addEventListener('click', addTipo);
     $('#ct-add').addEventListener('click', addCat);
@@ -763,6 +813,8 @@
       var nome = ev2[campo][ci];
       ev2[campo].splice(ci, 1);
       if (campo === 'tipos' && ev2.tiposValores) delete ev2.tiposValores[nome];
+      if (campo === 'tipos' && ev2.categoriasValores) delete ev2.categoriasValores[nome];
+      if (campo === 'categorias' && ev2.categoriasValores) { for (var tk in ev2.categoriasValores) if (ev2.categoriasValores[tk]) delete ev2.categoriasValores[tk][nome]; }
       commit(); render(); return;
     }
     if (a === 'cu-del') {
@@ -834,13 +886,13 @@
     D.api('admin?acao=login', { headers: cabecalhoAdmin() }, 8000).then(function (r) {
       if (r.status === 401) {
         NUVEM.senha = '';
-        try { sessionStorage.removeItem('bt_admin_pw'); } catch (e) {}
-        renderLogin('Senha incorreta. Confira a senha de administrador (ADMIN_PASSWORD) no servidor.');
+        try { sessionStorage.removeItem('bt_admin_pw'); sessionStorage.removeItem('bt_admin_user'); } catch (e) {}
+        renderLogin('Usuário ou senha incorretos. Confira ADMIN_USER e ADMIN_PASSWORD no servidor.');
         return;
       }
       if (!r.ok) { renderLogin((r.body && r.body.erro) || ('Erro ' + r.status + ' ao conectar no banco.')); return; }
       NUVEM.ativo = true; NUVEM.logado = true;
-      try { sessionStorage.setItem('bt_admin_pw', NUVEM.senha); } catch (e) {}
+      try { sessionStorage.setItem('bt_admin_pw', NUVEM.senha); sessionStorage.setItem('bt_admin_user', NUVEM.usuario); } catch (e) {}
       carregarDadosNuvem();
     }, function (e) { renderLogin('Falha de conexão com o servidor: ' + e.message); });
   }
@@ -852,7 +904,8 @@
     $('#btn-ver-site').style.display = 'none';
     $$('.nav-item').forEach(function (n) { n.classList.remove('active'); });
     $('#content').innerHTML =
-      '<div class="card" style="max-width:480px;margin:48px auto"><div class="card-head"><div><h3>Entrar no painel</h3><p class="hint">Banco de dados conectado. Digite a senha de administrador configurada em <strong>ADMIN_PASSWORD</strong> no servidor.</p></div></div><div class="card-body">' +
+      '<div class="card" style="max-width:480px;margin:48px auto"><div class="card-head"><div><h3>Entrar no painel</h3><p class="hint">Banco de dados conectado. Digite o usuário e a senha configurados em <strong>ADMIN_USER</strong> e <strong>ADMIN_PASSWORD</strong> no servidor (usuário padrão: admin).</p></div></div><div class="card-body">' +
+        '<div class="field"><label for="adm-user">Usuário</label><input class="input" id="adm-user" autocomplete="username" value="' + D.esc(NUVEM.usuario || 'admin') + '"></div>' +
         '<div class="field"><label for="adm-pw">Senha do painel</label><input class="input" id="adm-pw" type="password" autocomplete="current-password" placeholder="••••••••"></div>' +
         (erro ? '<p class="hint" style="color:#dc2626;font-weight:600">' + D.esc(erro) + '</p>' : '') +
         '<div class="form-actions"><button class="btn btn-primary" id="adm-entrar">Entrar</button></div>' +
@@ -860,7 +913,10 @@
     var inp = $('#adm-pw'); if (inp) inp.focus();
     function tentar() {
       var pw = $('#adm-pw').value;
+      var us = $('#adm-user').value.trim();
+      if (!us) { $('#adm-user').focus(); return; }
       if (!pw) { $('#adm-pw').focus(); return; }
+      NUVEM.usuario = us;
       NUVEM.senha = pw;
       entrarNuvem();
     }
@@ -882,9 +938,9 @@
       if (!c) return iniciarLocal();
       NUVEM.disponivel = true;
       NUVEM.mp = c.mercadopago || NUVEM.mp;
-      var pwSalva = '';
-      try { pwSalva = sessionStorage.getItem('bt_admin_pw') || ''; } catch (e) {}
-      if (pwSalva) { NUVEM.senha = pwSalva; entrarNuvem(); }
+      var pwSalva = '', userSalvo = '';
+      try { pwSalva = sessionStorage.getItem('bt_admin_pw') || ''; userSalvo = sessionStorage.getItem('bt_admin_user') || ''; } catch (e) {}
+      if (pwSalva) { NUVEM.senha = pwSalva; NUVEM.usuario = userSalvo || 'admin'; entrarNuvem(); }
       else { indicador('nuvem: faça login', 'warn'); renderLogin(''); }
     }, function () { iniciarLocal(); });
   }
