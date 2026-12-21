@@ -397,6 +397,38 @@
     return div.innerHTML;
   }
   function digits(s) { return String(s || '').replace(/\D/g, ''); }
+  /* aviso dentro da propria pagina (erro = vermelho, aviso = ambar); some sozinho ou ao clicar em fechar */
+  function avisar(msg, tipo) {
+    var box = document.getElementById('bt-aviso');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'bt-aviso';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;width:min(560px,calc(100vw - 32px));border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:14px 40px 14px 16px;font:600 14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;white-space:pre-line;display:none;box-sizing:border-box';
+      var txt = document.createElement('span');
+      txt.id = 'bt-aviso-txt';
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Fechar aviso');
+      x.textContent = '\u00D7';
+      x.style.cssText = 'position:absolute;right:8px;top:6px;border:0;background:transparent;font-size:22px;line-height:1;color:inherit;cursor:pointer';
+      x.addEventListener('click', function () { box.style.display = 'none'; });
+      box.appendChild(txt);
+      box.appendChild(x);
+      document.body.appendChild(box);
+    }
+    var cor = tipo === 'aviso'
+      ? { bg: '#fffbeb', fg: '#92400e', bd: '#fde68a' }
+      : { bg: '#fff1f2', fg: '#9f1239', bd: '#fecdd3' };
+    box.style.background = cor.bg;
+    box.style.color = cor.fg;
+    box.style.border = '1px solid ' + cor.bd;
+    document.getElementById('bt-aviso-txt').textContent = msg;
+    box.style.display = 'block';
+    clearTimeout(box._t);
+    box._t = setTimeout(function () { box.style.display = 'none'; }, 12000);
+  }
+
   /* CPF com digitos verificadores; e-mail real (sem dominio .local usado em testes) */
   function cpfValido(s) {
     var c = digits(s);
@@ -1114,7 +1146,7 @@
     function falha(reg, msg, status) {
       atualizarCompra(reg.id, { status: status || 'Falhou' });
       btClose();
-      alert('N\u00E3o foi poss\u00EDvel processar o pagamento:\n' + msg + '\n\nA compra ficou registrada como pendente no painel.');
+      avisar('N\u00E3o foi poss\u00EDvel processar o pagamento:\n' + msg + '\n\nA compra ficou registrada como pendente no painel.');
     }
     function sucesso(reg) {
       atualizarCompra(reg.id, { status: 'Pago' });
@@ -1316,7 +1348,7 @@
               }
               var p = res2.body;
               if (p.status === 'approved') { atualizarCompra(reg.id, { mpPaymentId: p.id }); sucesso(reg); }
-              else if (p.status === 'in_process' || p.status === 'pending') { atualizarCompra(reg.id, { status: 'Em an\u00E1lise', mpPaymentId: p.id }); btClose(); alert('Pagamento em an\u00E1lise! Assim que for aprovado o pedido ser\u00E1 confirmado.'); }
+              else if (p.status === 'in_process' || p.status === 'pending') { atualizarCompra(reg.id, { status: 'Em an\u00E1lise', mpPaymentId: p.id }); btClose(); avisar('Pagamento em an\u00E1lise! Assim que for aprovado o pedido ser\u00E1 confirmado.', 'aviso'); }
               else if (p.status === 'rejected') { falha(reg, 'Cart\u00E3o recusado' + (p.status_detail ? ' (' + p.status_detail + ')' : '') + '. Tente outro cart\u00E3o ou pague com Pix.', 'Recusada'); }
               else { sucesso(reg); }
             });
@@ -1415,15 +1447,15 @@
     function cloudLink() {
       btClose();
       apiPost('checkout', payloadCloud('link')).then(function (r) {
-        if (!r.ok || !r.body || !r.body.redirect) { alert('N\u00E3o foi poss\u00EDvel iniciar o pagamento: ' + ((r.body && r.body.erro) || ('erro ' + r.status))); return; }
+        if (!r.ok || !r.body || !r.body.redirect) { avisar('N\u00E3o foi poss\u00EDvel iniciar o pagamento: ' + ((r.body && r.body.erro) || ('erro ' + r.status))); return; }
         try { localStorage.setItem(PENDING, r.body.id); } catch (e) {}
         location.href = r.body.redirect;
-      }).catch(function (e) { alert('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
+      }).catch(function (e) { avisar('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
     }
     function cloudPix() {
       btClose();
       apiPost('checkout', payloadCloud('pix')).then(function (r) {
-        if (!r.ok || !r.body || !r.body.id || !r.body.pix) { alert('N\u00E3o foi poss\u00EDvel gerar o Pix: ' + ((r.body && r.body.erro) || ('erro ' + r.status))); return; }
+        if (!r.ok || !r.body || !r.body.id || !r.body.pix) { avisar('N\u00E3o foi poss\u00EDvel gerar o Pix: ' + ((r.body && r.body.erro) || ('erro ' + r.status))); return; }
         pixCompraId = r.body.id;
         try { localStorage.setItem(PENDING, r.body.id); } catch (e) {}
         abrirPix(r.body.pix.paymentId);
@@ -1431,7 +1463,7 @@
         if (pixTimer) clearInterval(pixTimer);
         pixTimer = setInterval(checarPix, 5000);
         checarPix();
-      }).catch(function (e) { alert('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
+      }).catch(function (e) { avisar('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
     }
     function cloudTokenizarCartao(publicKey) {
       var num = digits(elVal('bt-cc-num'));
@@ -1454,7 +1486,7 @@
       if (!publicKey) { cloudLink(); return; }
       var num = digits(elVal('bt-cc-num'));
       cloudTokenizarCartao(publicKey).then(function (tok) {
-        if (!tok) { alert('N\u00E3o foi poss\u00EDvel validar o cart\u00E3o. Confira os dados ou pague com Pix.'); return; }
+        if (!tok) { avisar('N\u00E3o foi poss\u00EDvel validar o cart\u00E3o. Confira os dados ou pague com Pix.'); return; }
         return apiPost('checkout', payloadCloud('cartao', {
           cartaoToken: tok.id, bin: num.slice(0, 6), parcelas: Number(elVal('bt-cc-par')) || 1,
           paymentMethodId: (tok.payment_method && tok.payment_method.id) || bandeiraDoCartao(num),
@@ -1464,14 +1496,14 @@
           if (r.ok && r.body && r.body.ok) {
             try { localStorage.removeItem(PENDING); } catch (e) {}
             if (st === 'Pago') alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + r.body.id);
-            else alert('Pagamento em an\u00E1lise! Assim que for aprovado o pedido ser\u00E1 confirmado.\nPedido ' + r.body.id);
+            else avisar('Pagamento em an\u00E1lise! Assim que for aprovado o pedido ser\u00E1 confirmado.\nPedido ' + r.body.id, 'aviso');
           } else if (r.status === 402) {
-            alert('Cart\u00E3o recusado. Tente outro cart\u00E3o ou pague com Pix.' + (r.body && r.body.erro ? '\n' + r.body.erro : ''));
+            avisar('Cart\u00E3o recusado. Tente outro cart\u00E3o ou pague com Pix.' + (r.body && r.body.erro ? '\n' + r.body.erro : ''));
           } else {
-            alert('N\u00E3o foi poss\u00EDvel processar o pagamento: ' + ((r.body && r.body.erro) || ('erro ' + r.status)));
+            avisar('N\u00E3o foi poss\u00EDvel processar o pagamento: ' + ((r.body && r.body.erro) || ('erro ' + r.status)));
           }
         });
-      }).catch(function (e) { alert('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
+      }).catch(function (e) { avisar('Falha de conex\u00E3o com o servidor de pagamento: ' + e.message); });
     }
 
     /* ---- botao "Comprar agora" ---- */
@@ -1505,10 +1537,10 @@
       var uf = document.getElementById('bt-bill-uf');
       if (uf) { uf.classList.remove('bt-error'); if (!uf.value) { uf.classList.add('bt-error'); enderecoOk = false; } }
       if (!enderecoOk) erros.push('Preencha o endere\u00E7o de cobran\u00E7a (CEP, rua, n\u00FAmero, bairro, cidade e UF).');
-      if (erros.length) { alert(erros.join('\n')); return; }
+      if (erros.length) { avisar(erros.join('\n')); return; }
 
       var total = calc().total;
-      if (!(total > 0)) { alert('Este tipo de ingresso est\u00E1 indispon\u00EDvel no momento. Escolha outro tipo de ingresso.'); return; }
+      if (!(total > 0)) { avisar('Este tipo de ingresso est\u00E1 indispon\u00EDvel no momento. Escolha outro tipo de ingresso.'); return; }
       var reg = montarRegistro(total);
       var gw = ev.gateway || 'mercadopago';
       var metodo = metodoSelecionado();
@@ -1542,17 +1574,17 @@
             try { localStorage.removeItem(PENDING); } catch (e) {}
             setTimeout(function () { alert('Pagamento aprovado! \uD83C\uDF89\nPedido ' + pid); }, 400);
           } else {
-            setTimeout(function () { alert('Estamos confirmando seu pagamento. Status atual: ' + (s || 'Aguardando pagamento') + '\nPedido ' + pid); }, 400);
+            setTimeout(function () { avisar('Estamos confirmando seu pagamento. Status atual: ' + (s || 'Aguardando pagamento') + '\nPedido ' + pid, 'aviso'); }, 400);
           }
         }).catch(function () {
-          setTimeout(function () { alert('Pedido ' + pid + ' recebido. Assim que o pagamento for confirmado o status ser\u00E1 atualizado.'); }, 400);
+          setTimeout(function () { avisar('Pedido ' + pid + ' recebido. Assim que o pagamento for confirmado o status ser\u00E1 atualizado.', 'aviso'); }, 400);
         });
       } else {
         if (pid) { atualizarCompra(pid, { status: 'Pago' }); localStorage.removeItem(PENDING); }
         setTimeout(function () { alert('Pagamento aprovado! \uD83C\uDF89' + (pid ? '\nPedido ' + pid : '')); }, 400);
       }
     } else if (/[?&]cancelado=1/.test(location.search)) {
-      setTimeout(function () { alert('Pagamento cancelado.'); }, 400);
+      setTimeout(function () { avisar('Pagamento cancelado.', 'aviso'); }, 400);
     }
   }
 
@@ -1623,7 +1655,8 @@
     fmtBRL: fmtBRL, dataExtenso: dataExtenso, dataCurta: dataCurta, gwNome: gwNome,
     slugify: slugify, gerarId: gerarId, esc: esc, digits: digits,
     urlPaginaEvento: urlPaginaEvento, urlSessao: urlSessao, urlCheckout: urlCheckout,
-    precoTotal: precoTotal, valorDoTipo: valorDoTipo, valorDoIngresso: valorDoIngresso, taxaDoTipo: taxaDoTipo, testarGateway: testarGateway, clone: clone
+    precoTotal: precoTotal, valorDoTipo: valorDoTipo, valorDoIngresso: valorDoIngresso, taxaDoTipo: taxaDoTipo, testarGateway: testarGateway, clone: clone,
+    avisar: avisar
   };
 
   /* =====================================================================

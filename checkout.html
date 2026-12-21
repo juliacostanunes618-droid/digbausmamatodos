@@ -112,7 +112,7 @@ function btApplyCoupon(){
 }
 function btPay(){
   var hl=document.querySelector('[class*=highlightValue]');
-  if(hl && /R\$\s*0,00\s*$/.test(hl.textContent.trim())){alert('Este tipo de ingresso está indisponível no momento. Escolha outro tipo de ingresso.');return;}
+  if(hl && /R\$\s*0,00\s*$/.test(hl.textContent.trim())){BT_DADOS.avisar('Este tipo de ingresso está indisponível no momento. Escolha outro tipo de ingresso.');return;}
   var sel=document.querySelector('.PaymentMethodRow-module__0XnKkG__row[aria-pressed="true"]');
   if(!sel){
     var rows=document.querySelectorAll('.PaymentMethodRow-module__0XnKkG__row');
@@ -133,4 +133,4 @@ function btFinish(){
   alert('Compra finalizada com sucesso! 🎉');
 }
 </script>
-<script src="bt-dados.js?v=20261226"></script></body></html>
+<script src="bt-dados.js?v=20261227"></script></body></html>
