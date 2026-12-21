@@ -1591,7 +1591,7 @@
 
       /* modo nuvem: cria a compra no banco e processa no servidor */
       if (cloudAtivoParaEvento()) {
-        if (metodo === 'card') cloudCartao(); else cloudPix();
+        if (metodo === 'card') cloudLink(); else cloudPix();
         return;
       }
 
